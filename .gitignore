@@ -1,0 +1,29 @@
+# Credenciais e configuração local
+.env
+.env.*
+*.pem
+credentials
+*-credentials.json
+
+# Binários compilados
+/pz-api
+/bin/
+*.exe
+
+# Banco local
+*.db
+*.db-journal
+*.sqlite
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Editor e sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
