@@ -18,6 +18,16 @@
         "ec2:StopInstances"
       ],
       "Resource": "arn:aws:ec2:sa-east-1:782065889659:instance/i-0ff6a2ff0a5c002ef"
+    },
+        {
+      "Sid": "ExecutarComandosNoServidor",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:SendCommand",
+        "ssm:GetCommandInvocation",
+        "ssm:DescribeInstanceInformation"
+      ],
+      "Resource": "*"
     }
   ]
 }
