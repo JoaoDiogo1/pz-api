@@ -1,6 +1,6 @@
 # Credenciais e configuração local
 .env
-.env.*
+!.env.example
 *.pem
 credentials
 *-credentials.json
