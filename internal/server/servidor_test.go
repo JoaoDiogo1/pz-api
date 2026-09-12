@@ -1,0 +1,64 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+type clienteFalso struct {
+	estado string
+	erro   error
+}
+
+func (c *clienteFalso) EstadoDaInstancia(ctx context.Context) (string, error) {
+	return c.estado, c.erro
+}
+
+func TestStatusTraduzEstados(t *testing.T) {
+	casos := []struct {
+		nome     string
+		bruto    string
+		esperado Estado
+	}{
+		{"instância parada", "stopped", EstadoDesligado},
+		{"instância parando", "stopping", EstadoDesligado},
+		{"instância subindo", "pending", EstadoLigando},
+		{"instância rodando", "running", EstadoCarregando},
+		{"estado inesperado", "banana", EstadoDesconhecido},
+	}
+
+	for _, caso := range casos {
+		t.Run(caso.nome, func(t *testing.T) {
+			s := NewServidor(&clienteFalso{estado: caso.bruto})
+
+			obtido, err := s.Status(context.Background())
+			if err != nil {
+				t.Fatalf("não esperava erro, recebi: %v", err)
+			}
+
+			if obtido != caso.esperado {
+				t.Errorf("esperava %q, obtive %q", caso.esperado, obtido)
+			}
+		})
+	}
+}
+
+func TestStatusPropagaErro(t *testing.T) {
+	falha := errors.New("falha simulada")
+	s := NewServidor(&clienteFalso{erro: falha})
+
+	obtido, err := s.Status(context.Background())
+
+	if err == nil {
+		t.Fatal("esperava um erro, não veio nenhum")
+	}
+
+	if !errors.Is(err, falha) {
+		t.Errorf("o erro original se perdeu: %v", err)
+	}
+
+	if obtido != EstadoDesconhecido {
+		t.Errorf("em caso de erro esperava %q, obtive %q", EstadoDesconhecido, obtido)
+	}
+}
