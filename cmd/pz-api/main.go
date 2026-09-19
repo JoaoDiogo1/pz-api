@@ -9,9 +9,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 
+	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
+	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
 
 func main() {
@@ -43,9 +45,28 @@ func main() {
 	client := ec2.NewFromConfig(cfg)
 	instancia := aws.NewEC2(client, instanceID)
 	servidor := server.NewServidor(instancia)
-	handlers := pzhttp.NewHandlers(servidor)
+
+	caminhoDB := os.Getenv("PZ_DB_PATH")
+	if caminhoDB == "" {
+		caminhoDB = "pz-api.db"
+	}
+
+	s, err := store.Open(caminhoDB)
+	if err != nil {
+		log.Fatalf("erro ao abrir banco: %v", err)
+	}
+	defer s.Close()
+
+	if err := s.CriarTabelas(ctx); err != nil {
+		log.Fatalf("erro ao criar tabelas: %v", err)
+	}
+
+	usuarios := auth.NewGerenciadorUsuarios(s)
+	handlers := pzhttp.NewHandlers(servidor, usuarios)
 
 	http.HandleFunc("/status", handlers.Status)
+	http.HandleFunc("/login", handlers.Login)
+	http.HandleFunc("/me", handlers.Me)
 
 	addr := ":8080"
 	log.Printf("pz-api ouvindo em %s", addr)
