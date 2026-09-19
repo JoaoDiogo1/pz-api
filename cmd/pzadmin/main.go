@@ -13,7 +13,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		log.Fatal("uso: pzadmin <comando> [flags]\ncomandos disponíveis: criar-usuario")
+		log.Fatal("uso: pzadmin <comando> [flags]\ncomandos disponíveis: criar-usuario, remover-usuario")
 	}
 
 	comando := os.Args[1]
@@ -21,9 +21,29 @@ func main() {
 	switch comando {
 	case "criar-usuario":
 		criarUsuario(os.Args[2:])
+	case "remover-usuario":
+		removerUsuario(os.Args[2:])
 	default:
 		log.Fatalf("comando desconhecido: %s", comando)
 	}
+}
+
+func abrirStore() *store.Store {
+	caminhoDB := os.Getenv("PZ_DB_PATH")
+	if caminhoDB == "" {
+		caminhoDB = "pz-api.db"
+	}
+
+	s, err := store.Open(caminhoDB)
+	if err != nil {
+		log.Fatalf("abrir banco: %v", err)
+	}
+
+	if err := s.CriarTabelas(context.Background()); err != nil {
+		log.Fatalf("criar tabelas: %v", err)
+	}
+
+	return s
 }
 
 func criarUsuario(args []string) {
@@ -37,26 +57,33 @@ func criarUsuario(args []string) {
 		log.Fatal("--username e --senha são obrigatórios")
 	}
 
-	caminhoDB := os.Getenv("PZ_DB_PATH")
-	if caminhoDB == "" {
-		caminhoDB = "pz-api.db"
-	}
-
-	s, err := store.Open(caminhoDB)
-	if err != nil {
-		log.Fatalf("abrir banco: %v", err)
-	}
+	s := abrirStore()
 	defer s.Close()
 
-	ctx := context.Background()
-	if err := s.CriarTabelas(ctx); err != nil {
-		log.Fatalf("criar tabelas: %v", err)
-	}
-
 	g := auth.NewGerenciadorUsuarios(s)
-	if err := g.CriarUsuario(ctx, *username, *senha, *admin); err != nil {
+	if err := g.CriarUsuario(context.Background(), *username, *senha, *admin); err != nil {
 		log.Fatalf("criar usuário: %v", err)
 	}
 
 	fmt.Printf("usuário %q criado com sucesso (admin=%v)\n", *username, *admin)
+}
+
+func removerUsuario(args []string) {
+	fs := flag.NewFlagSet("remover-usuario", flag.ExitOnError)
+	username := fs.String("username", "", "nome de usuário a remover (obrigatório)")
+	fs.Parse(args)
+
+	if *username == "" {
+		log.Fatal("--username é obrigatório")
+	}
+
+	s := abrirStore()
+	defer s.Close()
+
+	g := auth.NewGerenciadorUsuarios(s)
+	if err := g.RemoverUsuario(context.Background(), *username); err != nil {
+		log.Fatalf("remover usuário: %v", err)
+	}
+
+	fmt.Printf("usuário %q removido com sucesso\n", *username)
 }

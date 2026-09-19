@@ -3,10 +3,20 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	_ "modernc.org/sqlite"
 )
+
+var ErrUsuarioNaoEncontrado = errors.New("usuário não encontrado")
+
+type Usuario struct {
+	ID        int64
+	Username  string
+	SenhaHash string
+	Admin     bool
+}
 
 type Store struct {
 	db *sql.DB
@@ -58,6 +68,45 @@ func (s *Store) CriarUsuario(ctx context.Context, username, senhaHash string, ad
 	)
 	if err != nil {
 		return fmt.Errorf("inserir usuario: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Store) BuscarPorUsername(ctx context.Context, username string) (*Usuario, error) {
+	var u Usuario
+	var adminInt int
+
+	row := s.db.QueryRowContext(ctx,
+		`SELECT id, username, senha_hash, admin FROM usuarios WHERE username = ?`,
+		username,
+	)
+
+	if err := row.Scan(&u.ID, &u.Username, &u.SenhaHash, &adminInt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrUsuarioNaoEncontrado
+		}
+		return nil, fmt.Errorf("buscar usuario: %w", err)
+	}
+
+	u.Admin = adminInt == 1
+
+	return &u, nil
+}
+
+func (s *Store) RemoverUsuario(ctx context.Context, username string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM usuarios WHERE username = ?`, username)
+	if err != nil {
+		return fmt.Errorf("remover usuario: %w", err)
+	}
+
+	linhas, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("verificar remoção: %w", err)
+	}
+
+	if linhas == 0 {
+		return ErrUsuarioNaoEncontrado
 	}
 
 	return nil
