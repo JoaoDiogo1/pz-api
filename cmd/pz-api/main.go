@@ -64,9 +64,9 @@ func main() {
 	usuarios := auth.NewGerenciadorUsuarios(s)
 	handlers := pzhttp.NewHandlers(servidor, usuarios)
 
-	http.HandleFunc("/status", handlers.Status)
 	http.HandleFunc("/login", handlers.Login)
-	http.HandleFunc("/me", handlers.Me)
+	http.HandleFunc("/status", handlers.RequerAutenticacao(handlers.Status))
+	http.HandleFunc("/me", handlers.RequerAutenticacao(handlers.Me))
 
 	addr := ":8080"
 	log.Printf("pz-api ouvindo em %s", addr)

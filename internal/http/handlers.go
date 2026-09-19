@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,9 +10,14 @@ import (
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
+	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
 
 const nomeCookieSessao = "pz_sessao"
+
+type chaveContexto string
+
+const chaveUsuario chaveContexto = "usuario"
 
 type Handlers struct {
 	servidor *server.Servidor
@@ -67,17 +73,42 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie(nomeCookieSessao)
-	if err != nil {
-		http.Error(w, "não autenticado", http.StatusUnauthorized)
-		return
-	}
-
-	usuario, err := h.usuarios.UsuarioDaSessao(r.Context(), cookie.Value)
-	if err != nil {
+	usuario, ok := r.Context().Value(chaveUsuario).(*store.Usuario)
+	if !ok {
 		http.Error(w, "não autenticado", http.StatusUnauthorized)
 		return
 	}
 
 	fmt.Fprintf(w, "logado como: %s (admin=%v)\n", usuario.Username, usuario.Admin)
+}
+
+func (h *Handlers) RequerAutenticacao(proximo http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(nomeCookieSessao)
+		if err != nil {
+			http.Error(w, "não autenticado", http.StatusUnauthorized)
+			return
+		}
+
+		usuario, err := h.usuarios.UsuarioDaSessao(r.Context(), cookie.Value)
+		if err != nil {
+			http.Error(w, "não autenticado", http.StatusUnauthorized)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), chaveUsuario, usuario)
+		proximo(w, r.WithContext(ctx))
+	}
+}
+
+func (h *Handlers) RequerAdmin(proximo http.HandlerFunc) http.HandlerFunc {
+	return h.RequerAutenticacao(func(w http.ResponseWriter, r *http.Request) {
+		usuario, ok := r.Context().Value(chaveUsuario).(*store.Usuario)
+		if !ok || !usuario.Admin {
+			http.Error(w, "acesso negado", http.StatusForbidden)
+			return
+		}
+
+		proximo(w, r)
+	})
 }
