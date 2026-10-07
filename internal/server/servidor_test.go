@@ -9,10 +9,25 @@ import (
 type clienteFalso struct {
 	estado string
 	erro   error
+
+	erroLigar       error
+	erroDesligar    error
+	ligarChamado    bool
+	desligarChamado bool
 }
 
 func (c *clienteFalso) EstadoDaInstancia(ctx context.Context) (string, error) {
 	return c.estado, c.erro
+}
+
+func (c *clienteFalso) Ligar(ctx context.Context) error {
+	c.ligarChamado = true
+	return c.erroLigar
+}
+
+func (c *clienteFalso) Desligar(ctx context.Context) error {
+	c.desligarChamado = true
+	return c.erroDesligar
 }
 
 func TestStatusTraduzEstados(t *testing.T) {

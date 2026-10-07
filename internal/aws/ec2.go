@@ -38,3 +38,25 @@ func (e *EC2) EstadoDaInstancia(ctx context.Context) (string, error) {
 
 	return string(estado.Name), nil
 }
+
+func (e *EC2) Ligar(ctx context.Context) error {
+	_, err := e.client.StartInstances(ctx, &ec2.StartInstancesInput{
+		InstanceIds: []string{e.instanceID},
+	})
+	if err != nil {
+		return fmt.Errorf("ligar instância %s: %w", e.instanceID, err)
+	}
+
+	return nil
+}
+
+func (e *EC2) Desligar(ctx context.Context) error {
+	_, err := e.client.StopInstances(ctx, &ec2.StopInstancesInput{
+		InstanceIds: []string{e.instanceID},
+	})
+	if err != nil {
+		return fmt.Errorf("desligar instância %s: %w", e.instanceID, err)
+	}
+
+	return nil
+}

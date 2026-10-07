@@ -17,6 +17,14 @@ func (c *clienteFalso) EstadoDaInstancia(ctx context.Context) (string, error) {
 	return "running", nil
 }
 
+func (c *clienteFalso) Ligar(ctx context.Context) error {
+	return nil
+}
+
+func (c *clienteFalso) Desligar(ctx context.Context) error {
+	return nil
+}
+
 func montarHandlersDeTeste(t *testing.T) (*Handlers, *auth.GerenciadorUsuarios) {
 	t.Helper()
 

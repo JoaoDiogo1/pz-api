@@ -18,6 +18,8 @@ const (
 
 type ClienteInstancia interface {
 	EstadoDaInstancia(ctx context.Context) (string, error)
+	Ligar(ctx context.Context) error
+	Desligar(ctx context.Context) error
 }
 
 type Servidor struct {
