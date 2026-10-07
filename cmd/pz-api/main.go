@@ -69,13 +69,9 @@ func main() {
 	usuarios := auth.NewGerenciadorUsuarios(s)
 	handlers := pzhttp.NewHandlers(servidor, usuarios)
 
-	http.HandleFunc("/login", handlers.Login)
-	http.HandleFunc("/status", handlers.RequerAutenticacao(handlers.Status))
-	http.HandleFunc("/me", handlers.RequerAutenticacao(handlers.Me))
-
 	addr := ":8080"
 	log.Printf("pz-api ouvindo em %s", addr)
-	if err := http.ListenAndServe(addr, nil); err != nil {
+	if err := http.ListenAndServe(addr, handlers.Rotas()); err != nil {
 		log.Fatalf("erro ao subir servidor HTTP: %v", err)
 	}
 }

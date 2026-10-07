@@ -1,0 +1,17 @@
+package http
+
+import "net/http"
+
+func (h *Handlers) Rotas() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("POST /login", h.Login)
+	mux.HandleFunc("GET /status", h.RequerAutenticacao(h.Status))
+	mux.HandleFunc("GET /me", h.RequerAutenticacao(h.Me))
+
+	mux.HandleFunc("POST /servidor/ligar", h.RequerAdmin(h.LigarServidor))
+	mux.HandleFunc("POST /servidor/desligar", h.RequerAdmin(h.DesligarServidor))
+	mux.HandleFunc("GET /jobs/{id}", h.RequerAdmin(h.ConsultarJob))
+
+	return mux
+}
