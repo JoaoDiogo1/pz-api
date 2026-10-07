@@ -89,8 +89,7 @@ func (s *Servidor) executarLigar(id string) {
 
 	switch bruto {
 	case "running":
-		s.atualizarJob(id, jobs.EstadoConcluido, "instância já estava ligada")
-		return
+		// instância já ligada, segue para conferir o jogo
 	case "pending":
 		// já está ligando, só falta esperar
 	case "stopped":
@@ -104,13 +103,20 @@ func (s *Servidor) executarLigar(id string) {
 		return
 	}
 
-	s.atualizarJob(id, jobs.EstadoExecutando, "aguardando a instância ficar ativa")
-	if err := s.esperarInstancia(ctx, "running"); err != nil {
+	if bruto != "running" {
+		s.atualizarJob(id, jobs.EstadoExecutando, "aguardando a instância ficar ativa")
+		if err := s.esperarInstancia(ctx, "running"); err != nil {
+			s.atualizarJob(id, jobs.EstadoFalhou, err.Error())
+			return
+		}
+	}
+
+	if err := s.iniciarJogo(ctx, id); err != nil {
 		s.atualizarJob(id, jobs.EstadoFalhou, err.Error())
 		return
 	}
 
-	s.atualizarJob(id, jobs.EstadoConcluido, "instância ligada")
+	s.atualizarJob(id, jobs.EstadoConcluido, "servidor pronto para jogar")
 }
 
 func (s *Servidor) esperarInstancia(ctx context.Context, desejado string) error {

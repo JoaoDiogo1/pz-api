@@ -74,38 +74,61 @@ func esperarJob(t *testing.T, s *Servidor, id string) jobs.Job {
 
 func TestIniciarLigar(t *testing.T) {
 	casos := []struct {
-		nome        string
-		estados     []string
-		erroLigar   error
-		estadoFinal jobs.Estado
-		deveLigar   bool
-		mensagemTem string
+		nome            string
+		estados         []string
+		erroLigar       error
+		remoto          *remotoDoJogo
+		estadoFinal     jobs.Estado
+		deveLigar       bool
+		deveIniciarJogo bool
+		mensagemTem     string
 	}{
 		{
-			nome:        "estava desligada",
-			estados:     []string{"stopped", "pending", "running"},
-			estadoFinal: jobs.EstadoConcluido,
-			deveLigar:   true,
-			mensagemTem: "instância ligada",
+			nome:    "estava desligada",
+			estados: []string{"stopped", "pending", "running"},
+			remoto: &remotoDoJogo{
+				falhasAgente:  1,
+				estadoServico: "inactive\n",
+				iniciouApos:   1,
+				luaNetApos:    2,
+			},
+			estadoFinal:     jobs.EstadoConcluido,
+			deveLigar:       true,
+			deveIniciarJogo: true,
+			mensagemTem:     "servidor pronto para jogar",
 		},
 		{
-			nome:        "já estava ligada",
-			estados:     []string{"running"},
-			estadoFinal: jobs.EstadoConcluido,
-			deveLigar:   false,
-			mensagemTem: "já estava ligada",
+			nome:            "já estava ligada e o jogo rodando",
+			estados:         []string{"running"},
+			remoto:          &remotoDoJogo{estadoServico: "active\n"},
+			estadoFinal:     jobs.EstadoConcluido,
+			deveLigar:       false,
+			deveIniciarJogo: false,
+			mensagemTem:     "servidor pronto para jogar",
 		},
 		{
-			nome:        "já estava ligando",
-			estados:     []string{"pending", "pending", "running"},
-			estadoFinal: jobs.EstadoConcluido,
-			deveLigar:   false,
-			mensagemTem: "instância ligada",
+			nome:            "já estava ligada mas o jogo parado",
+			estados:         []string{"running"},
+			remoto:          &remotoDoJogo{estadoServico: "inactive\n"},
+			estadoFinal:     jobs.EstadoConcluido,
+			deveLigar:       false,
+			deveIniciarJogo: true,
+			mensagemTem:     "servidor pronto para jogar",
+		},
+		{
+			nome:            "já estava ligando",
+			estados:         []string{"pending", "pending", "running"},
+			remoto:          &remotoDoJogo{estadoServico: "inactive\n"},
+			estadoFinal:     jobs.EstadoConcluido,
+			deveLigar:       false,
+			deveIniciarJogo: true,
+			mensagemTem:     "servidor pronto para jogar",
 		},
 		{
 			nome:        "erro ao ligar",
 			estados:     []string{"stopped"},
 			erroLigar:   errors.New("sem permissão"),
+			remoto:      &remotoDoJogo{},
 			estadoFinal: jobs.EstadoFalhou,
 			deveLigar:   true,
 			mensagemTem: "sem permissão",
@@ -113,9 +136,22 @@ func TestIniciarLigar(t *testing.T) {
 		{
 			nome:        "ainda desligando",
 			estados:     []string{"stopping"},
+			remoto:      &remotoDoJogo{},
 			estadoFinal: jobs.EstadoFalhou,
 			deveLigar:   false,
 			mensagemTem: "tente novamente",
+		},
+		{
+			nome:    "instância ligou mas o jogo não iniciou",
+			estados: []string{"stopped", "running"},
+			remoto: &remotoDoJogo{
+				estadoServico: "inactive\n",
+				erroIniciar:   errors.New("unidade mascarada"),
+			},
+			estadoFinal:     jobs.EstadoFalhou,
+			deveLigar:       true,
+			deveIniciarJogo: true,
+			mensagemTem:     "iniciar serviço do jogo",
 		},
 	}
 
@@ -125,7 +161,7 @@ func TestIniciarLigar(t *testing.T) {
 				estados:   caso.estados,
 				erroLigar: caso.erroLigar,
 			}
-			s := NewServidor(instancia, &remotoFalso{}, jobs.NewRegistro())
+			s := NewServidor(instancia, caso.remoto, jobs.NewRegistro())
 			s.intervalo = time.Millisecond
 
 			job, err := s.IniciarLigar()
@@ -146,6 +182,9 @@ func TestIniciarLigar(t *testing.T) {
 			}
 			if instancia.foiLigada() != caso.deveLigar {
 				t.Errorf("Ligar chamado = %v, quer %v", instancia.foiLigada(), caso.deveLigar)
+			}
+			if caso.remoto.executou(comandoIniciarServico) != caso.deveIniciarJogo {
+				t.Errorf("jogo iniciado = %v, quer %v", caso.remoto.executou(comandoIniciarServico), caso.deveIniciarJogo)
 			}
 		})
 	}
