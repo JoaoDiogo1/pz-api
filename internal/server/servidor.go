@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"fmt"
+
+	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 )
 
 type Estado string
@@ -22,12 +24,26 @@ type ClienteInstancia interface {
 	Desligar(ctx context.Context) error
 }
 
-type Servidor struct {
-	instancia ClienteInstancia
+type ExecutorRemoto interface {
+	Executar(ctx context.Context, comando string) (string, error)
 }
 
-func NewServidor(instancia ClienteInstancia) *Servidor {
-	return &Servidor{instancia: instancia}
+type Servidor struct {
+	instancia ClienteInstancia
+	remoto    ExecutorRemoto
+	registro  *jobs.Registro
+}
+
+func NewServidor(instancia ClienteInstancia, remoto ExecutorRemoto, registro *jobs.Registro) *Servidor {
+	return &Servidor{
+		instancia: instancia,
+		remoto:    remoto,
+		registro:  registro,
+	}
+}
+
+func (s *Servidor) BuscarJob(id string) (jobs.Job, error) {
+	return s.registro.Buscar(id)
 }
 
 func (s *Servidor) Status(ctx context.Context) (Estado, error) {

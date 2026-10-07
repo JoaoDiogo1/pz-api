@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 )
 
 type clienteFalso struct {
@@ -45,7 +47,7 @@ func TestStatusTraduzEstados(t *testing.T) {
 
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {
-			s := NewServidor(&clienteFalso{estado: caso.bruto})
+			s := NewServidor(&clienteFalso{estado: caso.bruto}, &remotoFalso{}, jobs.NewRegistro())
 
 			obtido, err := s.Status(context.Background())
 			if err != nil {
@@ -61,7 +63,7 @@ func TestStatusTraduzEstados(t *testing.T) {
 
 func TestStatusPropagaErro(t *testing.T) {
 	falha := errors.New("falha simulada")
-	s := NewServidor(&clienteFalso{erro: falha})
+	s := NewServidor(&clienteFalso{erro: falha}, &remotoFalso{}, jobs.NewRegistro())
 
 	obtido, err := s.Status(context.Background())
 
@@ -76,4 +78,10 @@ func TestStatusPropagaErro(t *testing.T) {
 	if obtido != EstadoDesconhecido {
 		t.Errorf("em caso de erro esperava %q, obtive %q", EstadoDesconhecido, obtido)
 	}
+}
+
+type remotoFalso struct{}
+
+func (r *remotoFalso) Executar(ctx context.Context, comando string) (string, error) {
+	return "", nil
 }

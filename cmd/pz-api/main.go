@@ -8,10 +8,12 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
+	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
@@ -44,7 +46,10 @@ func main() {
 
 	client := ec2.NewFromConfig(cfg)
 	instancia := aws.NewEC2(client, instanceID)
-	servidor := server.NewServidor(instancia)
+	ssmClient := ssm.NewFromConfig(cfg)
+	remoto := aws.NewSSM(ssmClient, instanceID)
+	registro := jobs.NewRegistro()
+	servidor := server.NewServidor(instancia, remoto, registro)
 
 	caminhoDB := os.Getenv("PZ_DB_PATH")
 	if caminhoDB == "" {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
+	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
@@ -40,7 +41,7 @@ func montarHandlersDeTeste(t *testing.T) (*Handlers, *auth.GerenciadorUsuarios) 
 	}
 
 	usuarios := auth.NewGerenciadorUsuarios(s)
-	servidor := server.NewServidor(&clienteFalso{})
+	servidor := server.NewServidor(&clienteFalso{}, &remotoFalso{}, jobs.NewRegistro())
 	handlers := NewHandlers(servidor, usuarios)
 
 	return handlers, usuarios
@@ -135,4 +136,10 @@ func TestRequerAdmin(t *testing.T) {
 			t.Errorf("esperava status 200, obteve %d", rec.Code)
 		}
 	})
+}
+
+type remotoFalso struct{}
+
+func (r *remotoFalso) Executar(ctx context.Context, comando string) (string, error) {
+	return "", nil
 }
