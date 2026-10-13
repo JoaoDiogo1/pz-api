@@ -19,7 +19,7 @@ const (
 	arquivoLogBackup = "/var/log/pz-backup.log"
 
 	// AJUSTAR: frase que o pz-backup.sh escreve quando o backup termina bem.
-	marcadorBackupOK = "Backup concluído"
+	marcadorBackupOK = "Backup concluido com sucesso"
 
 	comandoEstadoServico = "systemctl is-active zomboid.service || true"
 	comandoPararServico  = "systemctl stop zomboid.service"
