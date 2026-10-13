@@ -173,3 +173,19 @@ func (r *Remoto) instanciaLigada(ctx context.Context) bool {
 	estado, _ := r.instancia.EstadoDaInstancia(ctx)
 	return estado == "running"
 }
+
+// JogoAtivo diz se o jogo fingido já terminou de carregar. É o que a presença
+// de demonstração consulta para saber se há alguém "online".
+func (r *Remoto) JogoAtivo() bool {
+	ligada := r.instanciaLigada(context.Background())
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !ligada {
+		return false
+	}
+	if r.servico == "activating" && !time.Now().Before(r.prontoEm) {
+		r.servico = "active"
+	}
+	return r.servico == "active"
+}

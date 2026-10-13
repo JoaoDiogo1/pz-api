@@ -58,11 +58,13 @@ func run() error {
 
 	var instancia server.ClienteInstancia
 	var remoto server.ExecutorRemoto
+	var remotoDemo *demo.Remoto // só no modo demonstração; nil no modo real
 	if modoDemo {
 		log.Println("MODO DEMONSTRAÇÃO: instância e servidor do jogo de mentira, nada é enviado à AWS")
 		instanciaDemo := demo.NewInstancia(demoraInstanciaDemo)
+		remotoDemo = demo.NewRemoto(instanciaDemo, demoraJogoDemo, demoraBackupDemo)
 		instancia = instanciaDemo
-		remoto = demo.NewRemoto(instanciaDemo, demoraJogoDemo, demoraBackupDemo)
+		remoto = remotoDemo
 	} else {
 		instancia, remoto, err = conectarAWS(ctx)
 		if err != nil {
@@ -88,7 +90,7 @@ func run() error {
 
 	usuarios := auth.NewGerenciadorUsuarios(s)
 
-	opcoes, err := configurarPresenca(ctx)
+	opcoes, err := configurarPresenca(ctx, remotoDemo)
 	if err != nil {
 		return err
 	}
@@ -99,7 +101,7 @@ func run() error {
 	}
 	opcoes = append(opcoes, pzhttp.ComCookieSeguro(cookieSeguro))
 
-	opcoesEstatisticas, err := configurarEstatisticas(ctx)
+	opcoesEstatisticas, err := configurarEstatisticas(ctx, modoDemo)
 	if err != nil {
 		return err
 	}
@@ -187,11 +189,19 @@ func conectarAWS(ctx context.Context) (server.ClienteInstancia, server.ExecutorR
 	return instancia, remoto, nil
 }
 
-func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
+// configurarPresenca liga a presença de jogadores pelo RCON. No modo
+// demonstração (remotoDemo não nil) e sem RCON configurado, usa jogadores de
+// mentira que aparecem online enquanto o jogo fingido estiver rodando.
+func configurarPresenca(ctx context.Context, remotoDemo *demo.Remoto) ([]pzhttp.Opcao, error) {
 	endereco := os.Getenv("PZ_RCON_ADDR")
 	senha := os.Getenv("PZ_RCON_PASSWORD")
 
 	switch {
+	case endereco == "" && senha == "" && remotoDemo != nil:
+		coletor := presenca.NewColetor(demo.NewJogadores(remotoDemo, "Diogo", "Pedro", "Corvo Negro"))
+		go coletor.Rodar(ctx, intervaloPresenca)
+		log.Println("presença de jogadores de demonstração ativada")
+		return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
 	case endereco == "" && senha == "":
 		log.Println("presença de jogadores desativada (PZ_RCON_ADDR e PZ_RCON_PASSWORD vazias)")
 		return nil, nil
@@ -208,9 +218,16 @@ func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
 }
 
 // configurarEstatisticas liga o serviço de estatísticas quando PZ_LOG_USUARIOS
-// aponta para o arquivo de log de usuários do jogo. Vazia significa desligado.
-func configurarEstatisticas(ctx context.Context) ([]pzhttp.Opcao, error) {
+// aponta para o arquivo de log de usuários do jogo. Vazia significa desligado,
+// exceto no modo demonstração, que usa um log de mentira.
+func configurarEstatisticas(ctx context.Context, modoDemo bool) ([]pzhttp.Opcao, error) {
 	caminho := os.Getenv("PZ_LOG_USUARIOS")
+	if caminho == "" && modoDemo {
+		servico := estatisticas.NewServico(demo.NewFonteLog(), time.UTC)
+		go servico.Rodar(ctx, intervaloEstatisticas)
+		log.Println("estatísticas de demonstração ativadas")
+		return []pzhttp.Opcao{pzhttp.ComEstatisticas(servico)}, nil
+	}
 	if caminho == "" {
 		log.Println("estatísticas desativadas (PZ_LOG_USUARIOS vazia)")
 		return nil, nil
