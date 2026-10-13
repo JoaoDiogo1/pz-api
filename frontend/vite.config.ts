@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 
 // Rotas da API Go. No `npm run dev`, o Vite repassa essas chamadas para a API
 // em :8080; assim o navegador fala com uma origem só e o cookie de sessão funciona.
-const rotasDaAPI = ['/login', '/me', '/status', '/jogadores', '/estatisticas', '/servidor', '/jobs']
+const rotasDaAPI = ['/login', '/logout', '/me', '/status', '/jogadores', '/estatisticas', '/servidor', '/jobs']
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
