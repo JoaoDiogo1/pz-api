@@ -45,6 +45,10 @@ func NewHandlers(s *server.Servidor, u *auth.GerenciadorUsuarios, opcoes ...Opca
 	return h
 }
 
+type respostaStatus struct {
+	Estado string `json:"estado"`
+}
+
 func (h *Handlers) Status(w http.ResponseWriter, r *http.Request) {
 	estado, err := h.servidor.Status(r.Context())
 	if err != nil {
@@ -52,7 +56,7 @@ func (h *Handlers) Status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprintf(w, "estado: %s\n", estado)
+	responderJSON(w, http.StatusOK, respostaStatus{Estado: string(estado)})
 }
 
 type requisicaoLogin struct {

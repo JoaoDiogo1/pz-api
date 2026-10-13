@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
@@ -23,6 +25,10 @@ const (
 const (
 	intervaloPadrao  = 5 * time.Second
 	tempoMaximoLigar = 15 * time.Minute
+
+	// Por quanto tempo o Status confia que o jogo continua pronto antes de
+	// perguntar de novo ao servidor (cada pergunta é um comando pelo SSM).
+	validadeJogoPronto = 30 * time.Second
 )
 
 type ClienteInstancia interface {
@@ -40,6 +46,10 @@ type Servidor struct {
 	remoto    ExecutorRemoto
 	registro  *jobs.Registro
 	intervalo time.Duration
+	agora     func() time.Time
+
+	muJogo    sync.Mutex
+	prontoAte time.Time // até quando confiar que o jogo está pronto
 }
 
 func NewServidor(instancia ClienteInstancia, remoto ExecutorRemoto, registro *jobs.Registro) *Servidor {
@@ -48,6 +58,7 @@ func NewServidor(instancia ClienteInstancia, remoto ExecutorRemoto, registro *jo
 		remoto:    remoto,
 		registro:  registro,
 		intervalo: intervaloPadrao,
+		agora:     time.Now,
 	}
 }
 
@@ -55,13 +66,61 @@ func (s *Servidor) BuscarJob(id string) (jobs.Job, error) {
 	return s.registro.Buscar(id)
 }
 
+// Status combina o estado da máquina com o do jogo: com a máquina ligada, só
+// responde "pronto" quando o serviço está ativo e o log tem as duas provas de
+// que o mundo terminou de carregar.
 func (s *Servidor) Status(ctx context.Context) (Estado, error) {
 	bruto, err := s.instancia.EstadoDaInstancia(ctx)
 	if err != nil {
 		return EstadoDesconhecido, fmt.Errorf("obter estado da instância: %w", err)
 	}
 
-	return traduzirEstado(bruto), nil
+	estado := traduzirEstado(bruto)
+	if estado != EstadoCarregando {
+		s.esquecerJogoPronto()
+		return estado, nil
+	}
+
+	if s.jogoPronto(ctx) {
+		return EstadoPronto, nil
+	}
+	return EstadoCarregando, nil
+}
+
+// jogoPronto pergunta ao servidor se o jogo terminou de carregar. Uma resposta
+// "pronto" vale por validadeJogoPronto, para o painel poder consultar o status
+// com frequência sem disparar comandos pelo SSM a cada vez. Qualquer erro na
+// consulta conta como "ainda não pronto": logo depois de ligar, o agente SSM
+// pode nem ter subido.
+func (s *Servidor) jogoPronto(ctx context.Context) bool {
+	s.muJogo.Lock()
+	confiavel := s.agora().Before(s.prontoAte)
+	s.muJogo.Unlock()
+	if confiavel {
+		return true
+	}
+
+	saida, err := s.remoto.Executar(ctx, comandoEstadoServico)
+	if err != nil || strings.TrimSpace(saida) != "active" {
+		return false
+	}
+	for _, marcador := range []string{marcadorServidorIniciou, marcadorLuaNetPronto} {
+		n, err := s.contarNoLog(ctx, marcador)
+		if err != nil || n == 0 {
+			return false
+		}
+	}
+
+	s.muJogo.Lock()
+	s.prontoAte = s.agora().Add(validadeJogoPronto)
+	s.muJogo.Unlock()
+	return true
+}
+
+func (s *Servidor) esquecerJogoPronto() {
+	s.muJogo.Lock()
+	s.prontoAte = time.Time{}
+	s.muJogo.Unlock()
 }
 
 func (s *Servidor) IniciarLigar() (jobs.Job, error) {

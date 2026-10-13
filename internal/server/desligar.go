@@ -32,6 +32,9 @@ func (s *Servidor) IniciarDesligar() (jobs.Job, error) {
 		return jobs.Job{}, fmt.Errorf("criar job de desligar: %w", err)
 	}
 
+	// O jogo vai parar: o Status não pode mais confiar no "pronto" guardado.
+	s.esquecerJogoPronto()
+
 	go s.executarDesligar(job.ID)
 
 	return job, nil
