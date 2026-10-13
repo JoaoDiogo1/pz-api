@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -89,6 +90,11 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "login bem-sucedido\n")
 }
 
+type respostaMe struct {
+	Username string `json:"username"`
+	Admin    bool   `json:"admin"`
+}
+
 func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) {
 	usuario, ok := r.Context().Value(chaveUsuario).(*store.Usuario)
 	if !ok {
@@ -96,7 +102,33 @@ func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprintf(w, "logado como: %s (admin=%v)\n", usuario.Username, usuario.Admin)
+	w.Header().Set("Content-Type", "application/json")
+	resposta := respostaMe{Username: usuario.Username, Admin: usuario.Admin}
+	if err := json.NewEncoder(w).Encode(resposta); err != nil {
+		log.Printf("erro ao escrever resposta de /me: %v", err)
+	}
+}
+
+// Logout encerra a sessão do cookie (se houver) e manda o navegador apagá-lo.
+// Responde 204 mesmo sem sessão válida: sair de onde já se saiu não é erro.
+func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(nomeCookieSessao); err == nil {
+		err := h.usuarios.Logout(r.Context(), cookie.Value)
+		if err != nil && !errors.Is(err, store.ErrSessaoInvalida) {
+			log.Printf("erro ao encerrar sessão: %v", err)
+		}
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     nomeCookieSessao,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   h.cookieSeguro,
+		SameSite: http.SameSiteLaxMode,
+	})
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handlers) RequerAutenticacao(proximo http.HandlerFunc) http.HandlerFunc {
