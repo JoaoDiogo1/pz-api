@@ -22,10 +22,18 @@ const chaveUsuario chaveContexto = "usuario"
 type Handlers struct {
 	servidor *server.Servidor
 	usuarios *auth.GerenciadorUsuarios
+	presenca LeitorPresenca // opcional: nil quando o RCON não está configurado
 }
 
-func NewHandlers(s *server.Servidor, u *auth.GerenciadorUsuarios) *Handlers {
-	return &Handlers{servidor: s, usuarios: u}
+// Opcao ajusta um Handlers na hora de criá-lo (functional options).
+type Opcao func(*Handlers)
+
+func NewHandlers(s *server.Servidor, u *auth.GerenciadorUsuarios, opcoes ...Opcao) *Handlers {
+	h := &Handlers{servidor: s, usuarios: u}
+	for _, aplicar := range opcoes {
+		aplicar(h)
+	}
+	return h
 }
 
 func (h *Handlers) Status(w http.ResponseWriter, r *http.Request) {
