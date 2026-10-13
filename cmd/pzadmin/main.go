@@ -49,19 +49,23 @@ func abrirStore() *store.Store {
 func criarUsuario(args []string) {
 	fs := flag.NewFlagSet("criar-usuario", flag.ExitOnError)
 	username := fs.String("username", "", "nome de usuário (obrigatório)")
-	senha := fs.String("senha", "", "senha em texto puro (obrigatório)")
 	admin := fs.Bool("admin", false, "se true, cria como administrador")
 	fs.Parse(args)
 
-	if *username == "" || *senha == "" {
-		log.Fatal("--username e --senha são obrigatórios")
+	if *username == "" {
+		log.Fatal("--username é obrigatório")
+	}
+
+	senha, err := lerSenhaNova()
+	if err != nil {
+		log.Fatalf("senha: %v", err)
 	}
 
 	s := abrirStore()
 	defer s.Close()
 
 	g := auth.NewGerenciadorUsuarios(s)
-	if err := g.CriarUsuario(context.Background(), *username, *senha, *admin); err != nil {
+	if err := g.CriarUsuario(context.Background(), *username, senha, *admin); err != nil {
 		log.Fatalf("criar usuário: %v", err)
 	}
 
