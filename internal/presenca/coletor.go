@@ -25,8 +25,12 @@ type Foto struct {
 	Disponivel bool `json:"disponivel"`
 }
 
-// tempoMaximoConsulta evita que uma consulta presa segure o coletor para sempre.
-const tempoMaximoConsulta = 5 * time.Second
+const (
+	// tempoMaximoConsulta evita que uma consulta presa segure o coletor para sempre.
+	tempoMaximoConsulta = 5 * time.Second
+	// intervaloPadrao é usado quando Rodar recebe um intervalo inválido.
+	intervaloPadrao = 15 * time.Second
+)
 
 // Coletor guarda a foto mais recente e sabe atualizá-la.
 type Coletor struct {
@@ -57,8 +61,31 @@ func (c *Coletor) Atual() Foto {
 	return f
 }
 
+// Rodar consulta o servidor logo ao começar e depois a cada intervalo, até o
+// contexto ser cancelado. Rodar BLOQUEIA: quem chama decide se quer uma
+// goroutine, por exemplo "go coletor.Rodar(ctx, 15*time.Second)".
+func (c *Coletor) Rodar(ctx context.Context, intervalo time.Duration) {
+	if intervalo <= 0 {
+		intervalo = intervaloPadrao // time.NewTicker entra em pânico com intervalo <= 0
+	}
+
+	c.atualizar(ctx)
+
+	ticker := time.NewTicker(intervalo)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			c.atualizar(ctx)
+		}
+	}
+}
+
 // atualizar faz uma consulta e troca a foto. Fica separado do laço de repetição
-// (próximo passo) para poder ser testado sem relógio e sem goroutine.
+// para poder ser testado sem relógio e sem goroutine.
 func (c *Coletor) atualizar(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, tempoMaximoConsulta)
 	defer cancel()
