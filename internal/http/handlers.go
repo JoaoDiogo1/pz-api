@@ -22,8 +22,9 @@ const chaveUsuario chaveContexto = "usuario"
 type Handlers struct {
 	servidor     *server.Servidor
 	usuarios     *auth.GerenciadorUsuarios
-	presenca     LeitorPresenca // opcional: nil quando o RCON não está configurado
-	cookieSeguro bool           // se true, o cookie de sessão só viaja por HTTPS
+	presenca     LeitorPresenca     // opcional: nil quando o RCON não está configurado
+	cookieSeguro bool               // se true, o cookie de sessão só viaja por HTTPS
+	estatisticas LeitorEstatisticas // opcional: nil quando não há fonte de log
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).
