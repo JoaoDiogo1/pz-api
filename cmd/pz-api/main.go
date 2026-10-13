@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -93,6 +94,12 @@ func run() error {
 		return err
 	}
 
+	cookieSeguro, err := lerCookieSeguro()
+	if err != nil {
+		return err
+	}
+	opcoes = append(opcoes, pzhttp.ComCookieSeguro(cookieSeguro))
+
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
 
 	srv := &http.Server{
@@ -145,4 +152,22 @@ func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
 
 	log.Printf("presença de jogadores ativada: RCON em %s, consulta a cada %s", endereco, intervaloPresenca)
 	return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
+}
+
+// lerCookieSeguro lê PZ_COOKIE_SECURE. Vazia significa desligado; qualquer
+// valor diferente de true/false (1/0) é erro de configuração.
+func lerCookieSeguro() (bool, error) {
+	valor := os.Getenv("PZ_COOKIE_SECURE")
+	if valor == "" {
+		log.Println("cookie de sessão sem Secure (PZ_COOKIE_SECURE vazia): ligue quando houver HTTPS")
+		return false, nil
+	}
+
+	seguro, err := strconv.ParseBool(valor)
+	if err != nil {
+		return false, fmt.Errorf("PZ_COOKIE_SECURE inválida (%q): use true ou false", valor)
+	}
+
+	log.Printf("cookie de sessão com Secure = %v", seguro)
+	return seguro, nil
 }

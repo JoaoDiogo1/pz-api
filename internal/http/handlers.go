@@ -20,13 +20,20 @@ type chaveContexto string
 const chaveUsuario chaveContexto = "usuario"
 
 type Handlers struct {
-	servidor *server.Servidor
-	usuarios *auth.GerenciadorUsuarios
-	presenca LeitorPresenca // opcional: nil quando o RCON não está configurado
+	servidor     *server.Servidor
+	usuarios     *auth.GerenciadorUsuarios
+	presenca     LeitorPresenca // opcional: nil quando o RCON não está configurado
+	cookieSeguro bool           // se true, o cookie de sessão só viaja por HTTPS
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).
 type Opcao func(*Handlers)
+
+// ComCookieSeguro liga (ou não) o atributo Secure no cookie de sessão.
+// Deve ficar ligado sempre que a API for servida por HTTPS.
+func ComCookieSeguro(seguro bool) Opcao {
+	return func(h *Handlers) { h.cookieSeguro = seguro }
+}
 
 func NewHandlers(s *server.Servidor, u *auth.GerenciadorUsuarios, opcoes ...Opcao) *Handlers {
 	h := &Handlers{servidor: s, usuarios: u}
@@ -73,6 +80,7 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 		Value:    sessaoID,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   h.cookieSeguro,
 		SameSite: http.SameSiteLaxMode,
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 	})
