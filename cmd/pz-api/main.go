@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -102,17 +103,21 @@ func run() error {
 
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
 
+	ouvinte, err := net.Listen("tcp", enderecoHTTP)
+	if err != nil {
+		return fmt.Errorf("erro ao abrir a porta %s: %w", enderecoHTTP, err)
+	}
+
 	srv := &http.Server{
-		Addr:              enderecoHTTP,
 		Handler:           handlers.Rotas(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	erroServidor := make(chan error, 1)
 	go func() {
-		log.Printf("pz-api ouvindo em %s", enderecoHTTP)
-		erroServidor <- srv.ListenAndServe()
+		erroServidor <- srv.Serve(ouvinte)
 	}()
+	log.Printf("pz-api ouvindo em %s", ouvinte.Addr())
 
 	select {
 	case err := <-erroServidor:
