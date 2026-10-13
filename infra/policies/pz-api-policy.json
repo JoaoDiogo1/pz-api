@@ -17,13 +17,21 @@
         "ec2:StartInstances",
         "ec2:StopInstances"
       ],
-      "Resource": "arn:aws:ec2:sa-east-1:782065889659:instance/i-0ff6a2ff0a5c002ef"
+      "Resource": "arn:aws:ec2:sa-east-1:CONTA_ID:instance/INSTANCIA_ID"
     },
-        {
-      "Sid": "ExecutarComandosNoServidor",
+    {
+      "Sid": "EnviarComandoSomenteAoServidorDoJogo",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": [
+        "arn:aws:ec2:sa-east-1:CONTA_ID:instance/INSTANCIA_ID",
+        "arn:aws:ssm:sa-east-1::document/AWS-RunShellScript"
+      ]
+    },
+    {
+      "Sid": "AcompanharComandosEAgenteSSM",
       "Effect": "Allow",
       "Action": [
-        "ssm:SendCommand",
         "ssm:GetCommandInvocation",
         "ssm:DescribeInstanceInformation"
       ],
