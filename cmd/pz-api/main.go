@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -14,16 +19,31 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
+	"github.com/JoaoDiogo1/pz-api/internal/presenca"
+	"github.com/JoaoDiogo1/pz-api/internal/rcon"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
 
+const (
+	enderecoHTTP      = ":8080"
+	intervaloPresenca = 15 * time.Second
+	prazoDesligamento = 10 * time.Second
+)
+
 func main() {
-	ctx := context.Background()
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer parar()
 
 	instanceID := os.Getenv("PZ_INSTANCE_ID")
 	if instanceID == "" {
-		log.Fatal("variável PZ_INSTANCE_ID não definida")
+		return errors.New("variável PZ_INSTANCE_ID não definida")
 	}
 
 	region := os.Getenv("AWS_REGION")
@@ -41,7 +61,7 @@ func main() {
 
 	cfg, err := config.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
-		log.Fatalf("erro ao carregar configuração da AWS: %v", err)
+		return fmt.Errorf("erro ao carregar configuração da AWS: %w", err)
 	}
 
 	client := ec2.NewFromConfig(cfg)
@@ -58,20 +78,71 @@ func main() {
 
 	s, err := store.Open(caminhoDB)
 	if err != nil {
-		log.Fatalf("erro ao abrir banco: %v", err)
+		return fmt.Errorf("erro ao abrir banco: %w", err)
 	}
 	defer s.Close()
 
 	if err := s.CriarTabelas(ctx); err != nil {
-		log.Fatalf("erro ao criar tabelas: %v", err)
+		return fmt.Errorf("erro ao criar tabelas: %w", err)
 	}
 
 	usuarios := auth.NewGerenciadorUsuarios(s)
-	handlers := pzhttp.NewHandlers(servidor, usuarios)
 
-	addr := ":8080"
-	log.Printf("pz-api ouvindo em %s", addr)
-	if err := http.ListenAndServe(addr, handlers.Rotas()); err != nil {
-		log.Fatalf("erro ao subir servidor HTTP: %v", err)
+	opcoes, err := configurarPresenca(ctx)
+	if err != nil {
+		return err
 	}
+
+	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
+
+	srv := &http.Server{
+		Addr:              enderecoHTTP,
+		Handler:           handlers.Rotas(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	erroServidor := make(chan error, 1)
+	go func() {
+		log.Printf("pz-api ouvindo em %s", enderecoHTTP)
+		erroServidor <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-erroServidor:
+		return fmt.Errorf("erro ao subir servidor HTTP: %w", err)
+	case <-ctx.Done():
+	}
+
+	parar()
+	log.Println("sinal recebido, desligando a pz-api...")
+
+	ctxDesligar, cancelar := context.WithTimeout(context.Background(), prazoDesligamento)
+	defer cancelar()
+
+	if err := srv.Shutdown(ctxDesligar); err != nil {
+		return fmt.Errorf("erro ao desligar o servidor HTTP: %w", err)
+	}
+
+	log.Println("pz-api desligada com sucesso")
+	return nil
+}
+
+func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
+	endereco := os.Getenv("PZ_RCON_ADDR")
+	senha := os.Getenv("PZ_RCON_PASSWORD")
+
+	switch {
+	case endereco == "" && senha == "":
+		log.Println("presença de jogadores desativada (PZ_RCON_ADDR e PZ_RCON_PASSWORD vazias)")
+		return nil, nil
+	case endereco == "" || senha == "":
+		return nil, errors.New("PZ_RCON_ADDR e PZ_RCON_PASSWORD precisam ser definidas juntas")
+	}
+
+	cliente := rcon.NewCliente(endereco, senha)
+	coletor := presenca.NewColetor(cliente)
+	go coletor.Rodar(ctx, intervaloPresenca)
+
+	log.Printf("presença de jogadores ativada: RCON em %s, consulta a cada %s", endereco, intervaloPresenca)
+	return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
 }
