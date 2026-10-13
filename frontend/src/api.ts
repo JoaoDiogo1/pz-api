@@ -50,3 +50,44 @@ export async function entrar(username: string, senha: string): Promise<void> {
 export async function sair(): Promise<void> {
   await pedir('/logout', { method: 'POST' })
 }
+
+// Estados que o GET /status pode devolver (iguais às constantes Estado do Go).
+export type EstadoServidor = 'desligado' | 'ligando' | 'carregando' | 'pronto' | 'desligando' | 'desconhecido'
+
+export type Job = {
+  id: string
+  tipo: string
+  estado: string
+  mensagem: string
+  criado_em: string
+  atualizado_em: string
+}
+
+// Estados finais de um job (constantes EstadoConcluido e EstadoFalhou do Go).
+export const JOB_CONCLUIDO = 'concluido'
+export const JOB_FALHOU = 'falhou'
+
+export function jobTerminou(job: Job): boolean {
+  return job.estado === JOB_CONCLUIDO || job.estado === JOB_FALHOU
+}
+
+export async function buscarStatus(): Promise<EstadoServidor> {
+  const resposta = await pedir('/status')
+  const corpo = (await resposta.json()) as { estado: EstadoServidor }
+  return corpo.estado
+}
+
+export async function ligarServidor(): Promise<Job> {
+  const resposta = await pedir('/servidor/ligar', { method: 'POST' })
+  return (await resposta.json()) as Job
+}
+
+export async function desligarServidor(): Promise<Job> {
+  const resposta = await pedir('/servidor/desligar', { method: 'POST' })
+  return (await resposta.json()) as Job
+}
+
+export async function buscarJob(id: string): Promise<Job> {
+  const resposta = await pedir('/jobs/' + encodeURIComponent(id))
+  return (await resposta.json()) as Job
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Login from './Login'
 import Marca from './Marca'
+import PainelServidor from './PainelServidor'
 import { quemSouEu, sair } from './api'
 import type { Usuario } from './api'
 
@@ -65,9 +66,7 @@ function App() {
             </div>
           </header>
 
-          <p className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-400">
-            Status e botões de ligar e desligar chegam na próxima peça.
-          </p>
+          <PainelServidor admin={usuario.admin} />
         </div>
       )}
     </main>
