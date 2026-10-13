@@ -1,6 +1,10 @@
 package http
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/JoaoDiogo1/pz-api/internal/web"
+)
 
 func (h *Handlers) Rotas() http.Handler {
 	mux := http.NewServeMux()
@@ -14,6 +18,8 @@ func (h *Handlers) Rotas() http.Handler {
 	mux.HandleFunc("POST /servidor/ligar", h.RequerAdmin(h.LigarServidor))
 	mux.HandleFunc("POST /servidor/desligar", h.RequerAdmin(h.DesligarServidor))
 	mux.HandleFunc("GET /jobs/{id}", h.RequerAdmin(h.ConsultarJob))
+
+	web.Registrar(mux)
 
 	return mux
 }
