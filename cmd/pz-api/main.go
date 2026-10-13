@@ -19,6 +19,7 @@ import (
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
+	"github.com/JoaoDiogo1/pz-api/internal/demo"
 	"github.com/JoaoDiogo1/pz-api/internal/estatisticas"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
@@ -33,6 +34,11 @@ const (
 	intervaloPresenca     = 15 * time.Second
 	intervaloEstatisticas = 5 * time.Minute
 	prazoDesligamento     = 10 * time.Second
+
+	// Demoras fingidas do modo demonstração (PZ_DEMO=true).
+	demoraInstanciaDemo = 10 * time.Second
+	demoraJogoDemo      = 15 * time.Second
+	demoraBackupDemo    = 8 * time.Second
 )
 
 func main() {
@@ -45,35 +51,25 @@ func run() error {
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 
-	instanceID := os.Getenv("PZ_INSTANCE_ID")
-	if instanceID == "" {
-		return errors.New("variável PZ_INSTANCE_ID não definida")
-	}
-
-	region := os.Getenv("AWS_REGION")
-	if region == "" {
-		region = "sa-east-1"
-	}
-
-	opts := []func(*config.LoadOptions) error{
-		config.WithRegion(region),
-	}
-
-	if profile := os.Getenv("AWS_PROFILE"); profile != "" {
-		opts = append(opts, config.WithSharedConfigProfile(profile))
-	}
-
-	cfg, err := config.LoadDefaultConfig(ctx, opts...)
+	modoDemo, err := lerModoDemo()
 	if err != nil {
-		return fmt.Errorf("erro ao carregar configuração da AWS: %w", err)
+		return err
 	}
 
-	client := ec2.NewFromConfig(cfg)
-	instancia := aws.NewEC2(client, instanceID)
-	ssmClient := ssm.NewFromConfig(cfg)
-	remoto := aws.NewSSM(ssmClient, instanceID)
-	registro := jobs.NewRegistro()
-	servidor := server.NewServidor(instancia, remoto, registro)
+	var instancia server.ClienteInstancia
+	var remoto server.ExecutorRemoto
+	if modoDemo {
+		log.Println("MODO DEMONSTRAÇÃO: instância e servidor do jogo de mentira, nada é enviado à AWS")
+		instanciaDemo := demo.NewInstancia(demoraInstanciaDemo)
+		instancia = instanciaDemo
+		remoto = demo.NewRemoto(instanciaDemo, demoraJogoDemo, demoraBackupDemo)
+	} else {
+		instancia, remoto, err = conectarAWS(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	servidor := server.NewServidor(instancia, remoto, jobs.NewRegistro())
 
 	caminhoDB := os.Getenv("PZ_DB_PATH")
 	if caminhoDB == "" {
@@ -145,6 +141,50 @@ func run() error {
 
 	log.Println("pz-api desligada com sucesso")
 	return nil
+}
+
+// lerModoDemo lê PZ_DEMO. Vazia significa desligado; true/1 liga; false/0
+// desliga; qualquer outro valor é erro de configuração.
+func lerModoDemo() (bool, error) {
+	valor := os.Getenv("PZ_DEMO")
+	if valor == "" {
+		return false, nil
+	}
+	ligado, err := strconv.ParseBool(valor)
+	if err != nil {
+		return false, fmt.Errorf("PZ_DEMO inválida (%q): use true ou false", valor)
+	}
+	return ligado, nil
+}
+
+// conectarAWS monta os adaptadores reais de EC2 e SSM a partir das variáveis
+// de ambiente. Não chama a AWS ainda: só prepara os clientes.
+func conectarAWS(ctx context.Context) (server.ClienteInstancia, server.ExecutorRemoto, error) {
+	instanceID := os.Getenv("PZ_INSTANCE_ID")
+	if instanceID == "" {
+		return nil, nil, errors.New("variável PZ_INSTANCE_ID não definida (ou use PZ_DEMO=true)")
+	}
+
+	region := os.Getenv("AWS_REGION")
+	if region == "" {
+		region = "sa-east-1"
+	}
+
+	opts := []func(*config.LoadOptions) error{
+		config.WithRegion(region),
+	}
+	if profile := os.Getenv("AWS_PROFILE"); profile != "" {
+		opts = append(opts, config.WithSharedConfigProfile(profile))
+	}
+
+	cfg, err := config.LoadDefaultConfig(ctx, opts...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("erro ao carregar configuração da AWS: %w", err)
+	}
+
+	instancia := aws.NewEC2(ec2.NewFromConfig(cfg), instanceID)
+	remoto := aws.NewSSM(ssm.NewFromConfig(cfg), instanceID)
+	return instancia, remoto, nil
 }
 
 func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
