@@ -19,6 +19,7 @@ import (
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
+	"github.com/JoaoDiogo1/pz-api/internal/estatisticas"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
@@ -28,9 +29,10 @@ import (
 )
 
 const (
-	enderecoHTTP      = ":8080"
-	intervaloPresenca = 15 * time.Second
-	prazoDesligamento = 10 * time.Second
+	enderecoHTTP          = ":8080"
+	intervaloPresenca     = 15 * time.Second
+	intervaloEstatisticas = 5 * time.Minute
+	prazoDesligamento     = 10 * time.Second
 )
 
 func main() {
@@ -101,6 +103,12 @@ func run() error {
 	}
 	opcoes = append(opcoes, pzhttp.ComCookieSeguro(cookieSeguro))
 
+	opcoesEstatisticas, err := configurarEstatisticas(ctx)
+	if err != nil {
+		return err
+	}
+	opcoes = append(opcoes, opcoesEstatisticas...)
+
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
 
 	ouvinte, err := net.Listen("tcp", enderecoHTTP)
@@ -157,6 +165,31 @@ func configurarPresenca(ctx context.Context) ([]pzhttp.Opcao, error) {
 
 	log.Printf("presença de jogadores ativada: RCON em %s, consulta a cada %s", endereco, intervaloPresenca)
 	return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
+}
+
+// configurarEstatisticas liga o serviço de estatísticas quando PZ_LOG_USUARIOS
+// aponta para o arquivo de log de usuários do jogo. Vazia significa desligado.
+func configurarEstatisticas(ctx context.Context) ([]pzhttp.Opcao, error) {
+	caminho := os.Getenv("PZ_LOG_USUARIOS")
+	if caminho == "" {
+		log.Println("estatísticas desativadas (PZ_LOG_USUARIOS vazia)")
+		return nil, nil
+	}
+
+	nomeFuso := os.Getenv("PZ_LOG_FUSO")
+	if nomeFuso == "" {
+		nomeFuso = "UTC" // AJUSTAR: confirmar em que fuso o servidor escreve o log
+	}
+	fuso, err := time.LoadLocation(nomeFuso)
+	if err != nil {
+		return nil, fmt.Errorf("PZ_LOG_FUSO inválida (%q): %w", nomeFuso, err)
+	}
+
+	servico := estatisticas.NewServico(estatisticas.NewFonteArquivo(caminho), fuso)
+	go servico.Rodar(ctx, intervaloEstatisticas)
+
+	log.Printf("estatísticas ativadas: lendo %s (fuso %s) a cada %s", caminho, fuso, intervaloEstatisticas)
+	return []pzhttp.Opcao{pzhttp.ComEstatisticas(servico)}, nil
 }
 
 // lerCookieSeguro lê PZ_COOKIE_SECURE. Vazia significa desligado; qualquer
