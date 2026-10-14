@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/estatisticas"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
+	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
 	"github.com/JoaoDiogo1/pz-api/internal/rcon"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
@@ -34,6 +36,8 @@ const (
 	intervaloPresenca     = 15 * time.Second
 	intervaloEstatisticas = 5 * time.Minute
 	prazoDesligamento     = 10 * time.Second
+	intervaloOciosidade   = time.Minute
+	ociosoPadrao          = 30 * time.Minute
 
 	// Demoras fingidas do modo demonstração (PZ_DEMO=true).
 	demoraInstanciaDemo = 10 * time.Second
@@ -90,8 +94,12 @@ func run() error {
 
 	usuarios := auth.NewGerenciadorUsuarios(s)
 
-	opcoes, err := configurarPresenca(ctx, remotoDemo)
+	coletor, opcoes, err := configurarPresenca(ctx, remotoDemo)
 	if err != nil {
+		return err
+	}
+
+	if err := configurarOciosidade(ctx, servidor, coletor); err != nil {
 		return err
 	}
 
@@ -192,21 +200,23 @@ func conectarAWS(ctx context.Context) (server.ClienteInstancia, server.ExecutorR
 // configurarPresenca liga a presença de jogadores pelo RCON. No modo
 // demonstração (remotoDemo não nil) e sem RCON configurado, usa jogadores de
 // mentira que aparecem online enquanto o jogo fingido estiver rodando.
-func configurarPresenca(ctx context.Context, remotoDemo *demo.Remoto) ([]pzhttp.Opcao, error) {
+// Devolve também o coletor (nil sem presença), que o vigia de ociosidade usa.
+func configurarPresenca(ctx context.Context, remotoDemo *demo.Remoto) (*presenca.Coletor, []pzhttp.Opcao, error) {
 	endereco := os.Getenv("PZ_RCON_ADDR")
 	senha := os.Getenv("PZ_RCON_PASSWORD")
 
 	switch {
 	case endereco == "" && senha == "" && remotoDemo != nil:
-		coletor := presenca.NewColetor(demo.NewJogadores(remotoDemo, "Diogo", "Pedro", "Corvo Negro"))
+		nomes := lerJogadoresDemo()
+		coletor := presenca.NewColetor(demo.NewJogadores(remotoDemo, nomes...))
 		go coletor.Rodar(ctx, intervaloPresenca)
-		log.Println("presença de jogadores de demonstração ativada")
-		return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
+		log.Printf("presença de jogadores de demonstração ativada (%d online com o jogo ligado)", len(nomes))
+		return coletor, []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
 	case endereco == "" && senha == "":
 		log.Println("presença de jogadores desativada (PZ_RCON_ADDR e PZ_RCON_PASSWORD vazias)")
-		return nil, nil
+		return nil, nil, nil
 	case endereco == "" || senha == "":
-		return nil, errors.New("PZ_RCON_ADDR e PZ_RCON_PASSWORD precisam ser definidas juntas")
+		return nil, nil, errors.New("PZ_RCON_ADDR e PZ_RCON_PASSWORD precisam ser definidas juntas")
 	}
 
 	cliente := rcon.NewCliente(endereco, senha)
@@ -214,7 +224,63 @@ func configurarPresenca(ctx context.Context, remotoDemo *demo.Remoto) ([]pzhttp.
 	go coletor.Rodar(ctx, intervaloPresenca)
 
 	log.Printf("presença de jogadores ativada: RCON em %s, consulta a cada %s", endereco, intervaloPresenca)
-	return []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
+	return coletor, []pzhttp.Opcao{pzhttp.ComPresenca(coletor)}, nil
+}
+
+// lerJogadoresDemo diz quem aparece online no modo demonstração. Sem a
+// variável, os três de sempre; PZ_DEMO_JOGADORES="" simula o servidor vazio
+// (serve para testar o desligamento por ociosidade).
+func lerJogadoresDemo() []string {
+	valor, definida := os.LookupEnv("PZ_DEMO_JOGADORES")
+	if !definida {
+		return []string{"Diogo", "Pedro", "Corvo Negro"}
+	}
+	var nomes []string
+	for _, nome := range strings.Split(valor, ",") {
+		if nome = strings.TrimSpace(nome); nome != "" {
+			nomes = append(nomes, nome)
+		}
+	}
+	return nomes
+}
+
+// configurarOciosidade liga o desligamento automático: com o jogo pronto e
+// vazio por PZ_DESLIGAR_OCIOSO (padrão 30m; "0" desativa), o vigia dispara o
+// mesmo desligar do botão, com backup. Sem presença, não liga: sem saber quem
+// está online, ele não decide nada.
+func configurarOciosidade(ctx context.Context, servidor *server.Servidor, coletor *presenca.Coletor) error {
+	limite, err := lerLimiteOcioso()
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case limite == 0:
+		log.Println("desligamento por ociosidade desativado (PZ_DESLIGAR_OCIOSO=0)")
+		return nil
+	case coletor == nil:
+		log.Println("desligamento por ociosidade desativado: precisa da presença de jogadores")
+		return nil
+	}
+
+	vigia := ociosidade.New(coletor, servidor, limite)
+	go vigia.Rodar(ctx, intervaloOciosidade)
+	log.Printf("desligamento por ociosidade ativado: pronto e vazio por %s, conferido a cada %s", limite, intervaloOciosidade)
+	return nil
+}
+
+// lerLimiteOcioso lê PZ_DESLIGAR_OCIOSO. Vazia = 30m; "0" = desativado; menos
+// de 1 minuto é recusado (o vigia confere de minuto em minuto).
+func lerLimiteOcioso() (time.Duration, error) {
+	valor := os.Getenv("PZ_DESLIGAR_OCIOSO")
+	if valor == "" {
+		return ociosoPadrao, nil
+	}
+	limite, err := time.ParseDuration(valor)
+	if err != nil || limite < 0 || (limite > 0 && limite < time.Minute) {
+		return 0, fmt.Errorf("PZ_DESLIGAR_OCIOSO inválida (%q): use 30m, 1h... (mínimo 1m) ou 0 para desativar", valor)
+	}
+	return limite, nil
 }
 
 // configurarEstatisticas liga o serviço de estatísticas quando PZ_LOG_USUARIOS
