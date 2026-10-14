@@ -67,6 +67,25 @@ paths:
         '204':
           description: Sessão encerrada
 
+  /saude:
+    get:
+      operationId: verificarSaude
+      tags: [servidor]
+      summary: A API está de pé? (sem login, sem dados)
+      description: Usada pela Lambda de segurança para saber se a API está viva.
+      security: []
+      responses:
+        '200':
+          description: API respondendo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+
   /me:
     get:
       operationId: quemSouEu
