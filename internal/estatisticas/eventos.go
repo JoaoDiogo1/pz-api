@@ -24,16 +24,17 @@ type Evento struct {
 	Momento time.Time
 }
 
-// AJUSTAR: formato do arquivo *_user.txt conhecido do Build 41. Confirmar no
-// Build 42 com uma linha real do servidor antes de confiar nas estatísticas.
+// Formato do arquivo *_user.txt, conferido no servidor real (Build 42, 14/10/2026).
+// Exemplo: [12-07-26 00:01:05.446] 7656...(owner=7656...) "nome" fully connected (8146,11753,0).
+// O momento é dia-mês-ano em UTC; o "(owner=...)" aparece em algumas contas.
 const (
 	layoutMomento   = "02-01-06 15:04:05.000"
 	marcadorEntrada = "fully connected"
 	marcadorSaida   = "disconnected player"
 )
 
-// linhaUsuario separa: [momento] steamID "nome" resto-da-linha
-var linhaUsuario = regexp.MustCompile(`^\[([^\]]+)\]\s+\d+\s+"([^"]+)"\s+(.*)$`)
+// linhaUsuario separa: [momento] steamID(owner=steamID, opcional) "nome" resto-da-linha
+var linhaUsuario = regexp.MustCompile(`^\[([^\]]+)\]\s+\d+(?:\(owner=\d+\))?\s+"([^"]+)"\s+(.*)$`)
 
 // ParsearLinha transforma uma linha do log em Evento.
 // ok=false e err=nil: a linha não é de entrada nem de saída (é ignorada).
