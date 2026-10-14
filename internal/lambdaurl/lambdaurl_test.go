@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -224,5 +225,56 @@ func TestServirParaComOContext(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Servir não parou depois de cancelar o context")
+	}
+}
+
+func TestServirEventosDevolveOResultado(t *testing.T) {
+	rt, api, fechar := novaRuntime(`{"origem":"agendador"}`)
+	defer fechar()
+
+	var recebido string
+	m := func(ctx context.Context, evento []byte) (any, error) {
+		recebido = string(evento)
+		return map[string]string{"situacao": "ok"}, nil
+	}
+
+	ctx, cancelar := context.WithCancel(context.Background())
+	terminou := make(chan error, 1)
+	go func() { terminou <- ServirEventos(ctx, api, m) }()
+	caminho := <-rt.chegou
+	cancelar()
+	<-terminou
+
+	if recebido != `{"origem":"agendador"}` {
+		t.Errorf("evento recebido = %s", recebido)
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if caminho != versaoAPI+"pedido-1/response" || string(rt.respostas[caminho]) != `{"situacao":"ok"}` {
+		t.Errorf("foi para %q com %s", caminho, rt.respostas[caminho])
+	}
+}
+
+func TestServirEventosComErroVaiParaErro(t *testing.T) {
+	rt, api, fechar := novaRuntime(`{}`)
+	defer fechar()
+
+	m := func(ctx context.Context, evento []byte) (any, error) {
+		return nil, errors.New("a API não responde")
+	}
+
+	ctx, cancelar := context.WithCancel(context.Background())
+	terminou := make(chan error, 1)
+	go func() { terminou <- ServirEventos(ctx, api, m) }()
+	caminho := <-rt.chegou
+	cancelar()
+	<-terminou
+
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	var e map[string]string
+	json.Unmarshal(rt.respostas[caminho], &e)
+	if caminho != versaoAPI+"pedido-1/error" || e["errorType"] != "ErroDaFuncao" || e["errorMessage"] != "a API não responde" {
+		t.Errorf("foi para %q com %v", caminho, e)
 	}
 }

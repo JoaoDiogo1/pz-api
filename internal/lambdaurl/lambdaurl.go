@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,12 +53,44 @@ type Resposta struct {
 	IsBase64Encoded bool              `json:"isBase64Encoded"`
 }
 
-// Servir atende os pedidos da Lambda com o handler até o context acabar.
-// api é o valor da variável AWS_LAMBDA_RUNTIME_API (host:porta).
+// ManipuladorEvento recebe o evento cru da Lambda e devolve o que vira a
+// resposta (em JSON). Um erro vira uma falha da execução, que a AWS conta na
+// métrica Errors (e pode disparar um alarme).
+type ManipuladorEvento func(ctx context.Context, evento []byte) (any, error)
+
+// ErroComTipo deixa escolher o errorType que a AWS registra.
+type ErroComTipo struct {
+	Tipo string
+	Err  error
+}
+
+func (e *ErroComTipo) Error() string { return e.Err.Error() }
+func (e *ErroComTipo) Unwrap() error { return e.Err }
+
+// Servir atende os pedidos da Function URL com o handler HTTP até o context
+// acabar. api é o valor da variável AWS_LAMBDA_RUNTIME_API (host:porta).
 func Servir(ctx context.Context, api string, h http.Handler) error {
+	return ServirEventos(ctx, api, func(ctx context.Context, corpo []byte) (any, error) {
+		var evento Evento
+		if err := json.Unmarshal(corpo, &evento); err != nil {
+			return nil, &ErroComTipo{Tipo: "EventoInvalido", Err: fmt.Errorf("evento inválido: %w", err)}
+		}
+		req, err := ParaPedido(ctx, evento)
+		if err != nil {
+			return nil, &ErroComTipo{Tipo: "EventoInvalido", Err: err}
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return ParaResposta(rec), nil
+	})
+}
+
+// ServirEventos atende eventos de qualquer origem (agendador, Function URL...)
+// com o manipulador, até o context acabar.
+func ServirEventos(ctx context.Context, api string, m ManipuladorEvento) error {
 	cliente := &http.Client{} // sem prazo: o "próximo evento" espera o tempo que for
 	for {
-		if err := atenderUm(ctx, cliente, api, h); err != nil {
+		if err := atenderUm(ctx, cliente, api, m); err != nil {
 			if ctx.Err() != nil {
 				return nil // a Lambda (ou o teste) mandou parar
 			}
@@ -66,8 +99,8 @@ func Servir(ctx context.Context, api string, h http.Handler) error {
 	}
 }
 
-// atenderUm pede um evento, roda o handler e manda a resposta (ou o erro).
-func atenderUm(ctx context.Context, cliente *http.Client, api string, h http.Handler) error {
+// atenderUm pede um evento, roda o manipulador e manda a resposta (ou o erro).
+func atenderUm(ctx context.Context, cliente *http.Client, api string, m ManipuladorEvento) error {
 	pedido, err := http.NewRequestWithContext(ctx, http.MethodGet, endereco(api, "next"), nil)
 	if err != nil {
 		return err
@@ -89,24 +122,19 @@ func atenderUm(ctx context.Context, cliente *http.Client, api string, h http.Han
 	ctxPedido, cancelar := contextoComPrazo(ctx, resp.Header.Get("Lambda-Runtime-Deadline-Ms"))
 	defer cancelar()
 
-	var evento Evento
-	if err := json.Unmarshal(corpo, &evento); err != nil {
-		return enviar(ctx, cliente, endereco(api, id+"/error"), map[string]string{
-			"errorMessage": "evento inválido: " + err.Error(),
-			"errorType":    "EventoInvalido",
-		})
-	}
-	req, err := ParaPedido(ctxPedido, evento)
+	resultado, err := m(ctxPedido, corpo)
 	if err != nil {
+		tipo := "ErroDaFuncao"
+		var comTipo *ErroComTipo
+		if errors.As(err, &comTipo) {
+			tipo = comTipo.Tipo
+		}
 		return enviar(ctx, cliente, endereco(api, id+"/error"), map[string]string{
 			"errorMessage": err.Error(),
-			"errorType":    "EventoInvalido",
+			"errorType":    tipo,
 		})
 	}
-
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	return enviar(ctx, cliente, endereco(api, id+"/response"), ParaResposta(rec))
+	return enviar(ctx, cliente, endereco(api, id+"/response"), resultado)
 }
 
 // ParaPedido monta o http.Request a partir do evento da Function URL.
