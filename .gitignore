@@ -31,3 +31,9 @@ credentials
 # Painel (front-end): o build é gerado; só o .gitkeep vai para o Git
 /internal/web/dist/*
 !/internal/web/dist/.gitkeep
+
+# Terraform: estado (IDs da conta), plugins baixados e valores locais
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/terraform.tfvars
