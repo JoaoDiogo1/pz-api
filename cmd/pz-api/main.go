@@ -103,6 +103,10 @@ func run() error {
 		return err
 	}
 
+	if err := ligarAoIniciar(servidor); err != nil {
+		return err
+	}
+
 	cookieSeguro, err := lerCookieSeguro()
 	if err != nil {
 		return err
@@ -266,6 +270,31 @@ func configurarOciosidade(ctx context.Context, servidor *server.Servidor, coleto
 	vigia := ociosidade.New(coletor, servidor, limite)
 	go vigia.Rodar(ctx, intervaloOciosidade)
 	log.Printf("desligamento por ociosidade ativado: pronto e vazio por %s, conferido a cada %s", limite, intervaloOciosidade)
+	return nil
+}
+
+// ligarAoIniciar: com PZ_LIGAR_AO_INICIAR=true (API morando na máquina do
+// jogo), a API liga o jogo assim que sobe, porque o porteiro só liga a
+// máquina. Uma falha aqui não derruba a API: o botão Ligar do painel continua.
+func ligarAoIniciar(servidor *server.Servidor) error {
+	valor := os.Getenv("PZ_LIGAR_AO_INICIAR")
+	if valor == "" {
+		return nil
+	}
+	ligar, err := strconv.ParseBool(valor)
+	if err != nil {
+		return fmt.Errorf("PZ_LIGAR_AO_INICIAR inválida (%q): use true ou false", valor)
+	}
+	if !ligar {
+		return nil
+	}
+
+	job, err := servidor.IniciarLigar()
+	if err != nil {
+		log.Printf("não deu para ligar o jogo ao iniciar: %v", err)
+		return nil
+	}
+	log.Printf("ligando o jogo ao iniciar a API (job %s)", job.ID)
 	return nil
 }
 
