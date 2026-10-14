@@ -5,8 +5,9 @@
 //	go run ./cmd/porteiro               serve a página em :8081 (PORTEIRO_SENHA_HASH obrigatória)
 //
 // Com PZ_DEMO=true usa a instância de mentira; sem ela, a máquina real
-// (PZ_INSTANCE_ID, AWS_REGION, AWS_PROFILE). Na AWS, o mesmo código vai rodar
-// como função Lambda (próxima peça).
+// (PZ_INSTANCE_ID, AWS_REGION, AWS_PROFILE). Na AWS, o mesmo binário (com o
+// nome bootstrap) roda como função Lambda: a própria AWS define
+// AWS_LAMBDA_RUNTIME_API, e aí ele atende pela Runtime API em vez da porta.
 package main
 
 import (
@@ -30,6 +31,7 @@ import (
 
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
 	"github.com/JoaoDiogo1/pz-api/internal/demo"
+	"github.com/JoaoDiogo1/pz-api/internal/lambdaurl"
 	"github.com/JoaoDiogo1/pz-api/internal/porteiro"
 )
 
@@ -67,6 +69,11 @@ func run() error {
 	p, err := porteiro.New(instancia, []byte(hash))
 	if err != nil {
 		return err
+	}
+
+	if api := os.Getenv("AWS_LAMBDA_RUNTIME_API"); api != "" {
+		log.Println("porteiro rodando como função Lambda")
+		return lambdaurl.Servir(ctx, api, p.Rotas())
 	}
 
 	ouvinte, err := net.Listen("tcp", enderecoLocal)
