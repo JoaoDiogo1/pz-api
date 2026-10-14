@@ -1,0 +1,12 @@
+# O que NÃO entra no build da imagem. Segredos e dados locais primeiro.
+.env
+*.db
+exemplo.txt
+
+# Pesado ou gerado: a imagem recria tudo isso nas etapas de build.
+.git
+frontend/node_modules
+internal/web/dist
+/pz-api
+/pzadmin
+/pzctl
