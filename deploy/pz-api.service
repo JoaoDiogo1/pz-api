@@ -1,0 +1,39 @@
+# pz-api morando na máquina do jogo: sobe junto com a máquina, liga o jogo
+# (PZ_LIGAR_AO_INICIAR) e desliga tudo com backup quando fica vazio.
+# Instalação: ver deploy/LEIAME.md. Este arquivo NÃO altera o zomboid.service.
+
+[Unit]
+Description=pz-api (painel e automação do servidor Project Zomboid)
+Wants=network-online.target
+After=network-online.target amazon-ssm-agent.service snap.amazon-ssm-agent.amazon-ssm-agent.service
+
+[Service]
+Type=simple
+User=pzapi
+Group=pzapi
+# Ler o log de usuários do jogo, que pertence ao usuário steam.
+SupplementaryGroups=steam
+EnvironmentFile=/etc/pz-api.env
+ExecStart=/usr/local/bin/pz-api
+Restart=on-failure
+RestartSec=5
+# O banco SQLite fica em /var/lib/pz-api, criado pelo systemd com o dono certo.
+StateDirectory=pz-api
+WorkingDirectory=/var/lib/pz-api
+# O desligamento limpo da API leva no máximo 10 s.
+TimeoutStopSec=20
+
+# Endurecimento: a API não precisa de mais nada do sistema.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
