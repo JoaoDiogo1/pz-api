@@ -6,6 +6,8 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+
+	"github.com/JoaoDiogo1/pz-api/api"
 )
 
 // all: inclui também o .gitkeep, para a pasta existir (e compilar) mesmo antes
@@ -28,23 +30,39 @@ func Registrar(mux *http.ServeMux) {
 // registrar recebe os arquivos como parâmetro para o teste usar um fs falso,
 // sem depender de o npm run build ter sido feito.
 //
-// Rotas: a página em "/" (só a raiz exata), os arquivos gerados pelo Vite em
-// "/assets/" e o ícone em "/favicon.svg". O "{$}" é importante: um padrão
-// "GET /" sozinho casaria com qualquer GET (inclusive GET /login), e as rotas
-// só-POST deixariam de responder 405.
+// Rotas: a página em "/" (só a raiz exata) e em "/docs" (o painel decide
+// mostrar a documentação), os arquivos gerados pelo Vite em "/assets/", o
+// ícone em "/favicon.svg" e a especificação em "/openapi.yaml". O "{$}" é
+// importante: um padrão "GET /" sozinho casaria com qualquer GET (inclusive
+// GET /login), e as rotas só-POST deixariam de responder 405.
 func registrar(mux *http.ServeMux, dist fs.FS) {
+	// A especificação não depende do npm run build: responde sempre.
+	mux.HandleFunc("GET /openapi.yaml", servirEspecificacao)
+
+	paginas := []string{"GET /{$}", "GET /docs"}
+
 	if _, err := fs.Stat(dist, "index.html"); err != nil {
-		mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			http.Error(w, avisoSemBuild, http.StatusServiceUnavailable)
-		})
+		for _, pagina := range paginas {
+			mux.HandleFunc(pagina, func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, avisoSemBuild, http.StatusServiceUnavailable)
+			})
+		}
 		return
 	}
 
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, dist, "index.html")
-	})
+	for _, pagina := range paginas {
+		mux.HandleFunc(pagina, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, dist, "index.html")
+		})
+	}
 	mux.Handle("GET /assets/", http.FileServerFS(dist))
 	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, dist, "favicon.svg")
 	})
+}
+
+// servirEspecificacao devolve o openapi.yaml embutido no pacote api.
+func servirEspecificacao(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+	w.Write(api.Especificacao)
 }

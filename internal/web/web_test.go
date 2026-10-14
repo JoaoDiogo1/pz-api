@@ -85,15 +85,44 @@ func TestRotaSoPostContinuaRespondendo405(t *testing.T) {
 	}
 }
 
+func TestDocsMostraOPainel(t *testing.T) {
+	rec := pedir(t, distFalso, http.MethodGet, "/docs")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, queria %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), `<div id="root">`) {
+		t.Errorf("/docs deveria devolver a página do painel:\n%s", rec.Body.String())
+	}
+}
+
+func TestEspecificacaoOpenAPI(t *testing.T) {
+	// Responde mesmo sem build: a especificação vem do pacote api, não do Vite.
+	semBuild := fstest.MapFS{".gitkeep": {Data: nil}}
+
+	rec := pedir(t, semBuild, http.MethodGet, "/openapi.yaml")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, queria %d", rec.Code, http.StatusOK)
+	}
+	if tipo := rec.Header().Get("Content-Type"); !strings.HasPrefix(tipo, "application/yaml") {
+		t.Errorf("Content-Type = %q, queria application/yaml", tipo)
+	}
+	if !strings.HasPrefix(rec.Body.String(), "openapi: 3.0.3\n") {
+		t.Errorf("o corpo não começa com a versão do OpenAPI:\n%.80s", rec.Body.String())
+	}
+}
+
 func TestSemBuildAvisa(t *testing.T) {
 	semBuild := fstest.MapFS{".gitkeep": {Data: nil}}
 
-	rec := pedir(t, semBuild, http.MethodGet, "/")
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, queria %d", rec.Code, http.StatusServiceUnavailable)
-	}
-	if !strings.Contains(rec.Body.String(), "npm run build") {
-		t.Errorf("corpo = %q, queria a dica do npm run build", rec.Body.String())
+	for _, caminho := range []string{"/", "/docs"} {
+		rec := pedir(t, semBuild, http.MethodGet, caminho)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s: status = %d, queria %d", caminho, rec.Code, http.StatusServiceUnavailable)
+		}
+		if !strings.Contains(rec.Body.String(), "npm run build") {
+			t.Errorf("%s: corpo = %q, queria a dica do npm run build", caminho, rec.Body.String())
+		}
 	}
 }
 

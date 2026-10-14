@@ -1,0 +1,359 @@
+openapi: 3.0.3
+info:
+  title: pz-api
+  version: 0.7.0
+  description: |
+    API que liga, desliga e acompanha um servidor de Project Zomboid na AWS.
+
+    Para testar aqui: entre no painel (página inicial) e volte a esta página.
+    O navegador envia o cookie de sessão sozinho em cada "Try it out".
+
+    Erros chegam em texto simples (text/plain), com uma frase curta.
+servers:
+  - url: /
+    description: O mesmo endereço onde o painel está aberto
+tags:
+  - name: sessao
+    description: Login, logout e usuário atual
+  - name: servidor
+    description: Estado, ligar e desligar o servidor do jogo
+  - name: jogadores
+    description: Quem está online e tempo jogado
+
+paths:
+  /login:
+    post:
+      operationId: entrar
+      tags: [sessao]
+      summary: Entra e recebe o cookie de sessão
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoLogin'
+      responses:
+        '200':
+          description: Login aceito. O cookie pz_sessao vem no cabeçalho Set-Cookie.
+          headers:
+            Set-Cookie:
+              description: Cookie de sessão HttpOnly, válido por 7 dias
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: login bem-sucedido
+        '400':
+          $ref: '#/components/responses/CorpoInvalido'
+        '401':
+          description: Usuário ou senha incorretos
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: credenciais inválidas
+
+  /logout:
+    post:
+      operationId: sair
+      tags: [sessao]
+      summary: Encerra a sessão e apaga o cookie
+      description: Responde 204 mesmo sem sessão válida (sair de onde já se saiu não é erro).
+      security: []
+      responses:
+        '204':
+          description: Sessão encerrada
+
+  /me:
+    get:
+      operationId: quemSouEu
+      tags: [sessao]
+      summary: Usuário da sessão atual
+      responses:
+        '200':
+          description: Usuário logado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+
+  /status:
+    get:
+      operationId: consultarStatus
+      tags: [servidor]
+      summary: Estado do servidor do jogo
+      description: |
+        "pronto" só aparece quando a máquina está ligada e o jogo terminou de
+        carregar o mundo (a confirmação fica guardada por 30 s).
+      responses:
+        '200':
+          description: Estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+
+  /servidor/ligar:
+    post:
+      operationId: ligarServidor
+      tags: [servidor]
+      summary: Começa a ligar o servidor (só admin)
+      description: Devolve na hora um job; acompanhe por GET /jobs/{id}.
+      responses:
+        '202':
+          description: Job criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+
+  /servidor/desligar:
+    post:
+      operationId: desligarServidor
+      tags: [servidor]
+      summary: Começa a desligar o servidor (só admin)
+      description: |
+        Para o jogo, espera o backup do mundo terminar e só então desliga a
+        máquina. Se o backup não for confirmado no log, a máquina não é desligada.
+      responses:
+        '202':
+          description: Job criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+
+  /jobs/{id}:
+    get:
+      operationId: consultarJob
+      tags: [servidor]
+      summary: Andamento de um job de ligar ou desligar (só admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          description: Job não encontrado
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: job não encontrado
+
+  /jogadores:
+    get:
+      operationId: listarJogadores
+      tags: [jogadores]
+      summary: Quem está online agora (consulta ao jogo pelo RCON)
+      responses:
+        '200':
+          description: Foto mais recente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FotoJogadores'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /estatisticas:
+    get:
+      operationId: consultarEstatisticas
+      tags: [jogadores]
+      summary: Tempo jogado por pessoa (lido do log do servidor)
+      description: |
+        Recalculado a cada 5 minutos. Se a última leitura falhar, os dados
+        anteriores continuam com "atualizado": false.
+      responses:
+        '200':
+          description: Relatório atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relatorio'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+components:
+  securitySchemes:
+    cookieSessao:
+      type: apiKey
+      in: cookie
+      name: pz_sessao
+
+  responses:
+    NaoAutenticado:
+      description: Sem sessão válida
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: não autenticado
+    AcessoNegado:
+      description: Logado, mas não é admin
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: acesso negado
+    CorpoInvalido:
+      description: JSON do corpo inválido
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: corpo da requisição inválido
+    Indisponivel:
+      description: Recurso não configurado ou ainda sem a primeira leitura
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: estatísticas ainda não disponíveis
+    ErroInterno:
+      description: Falha ao falar com a AWS ou com o servidor
+      content:
+        text/plain:
+          schema:
+            type: string
+
+  schemas:
+    PedidoLogin:
+      type: object
+      required: [username, senha]
+      properties:
+        username:
+          type: string
+          example: diogo
+        senha:
+          type: string
+          format: password
+
+    Usuario:
+      type: object
+      properties:
+        username:
+          type: string
+          example: diogo
+        admin:
+          type: boolean
+
+    Status:
+      type: object
+      properties:
+        estado:
+          type: string
+          enum: [desligado, ligando, carregando, pronto, desligando, desconhecido]
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        tipo:
+          type: string
+          enum: [ligar, desligar]
+        estado:
+          type: string
+          enum: [pendente, executando, concluido, falhou]
+        mensagem:
+          type: string
+          example: servidor pronto para jogar
+        criado_em:
+          type: string
+          format: date-time
+        atualizado_em:
+          type: string
+          format: date-time
+
+    FotoJogadores:
+      type: object
+      properties:
+        jogadores:
+          type: array
+          nullable: true
+          items:
+            type: string
+          example: [Diogo, Pedro]
+        atualizado_em:
+          type: string
+          format: date-time
+        disponivel:
+          type: boolean
+          description: false quando o jogo não respondeu na última consulta
+
+    ResumoJogador:
+      type: object
+      properties:
+        jogador:
+          type: string
+        sessoes:
+          type: integer
+        minutos_jogados:
+          type: integer
+        ultima_entrada:
+          type: string
+          format: date-time
+        online:
+          type: boolean
+
+    Relatorio:
+      type: object
+      properties:
+        jogadores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumoJogador'
+        total_sessoes:
+          type: integer
+        pico_simultaneo:
+          type: integer
+        calculado_ate:
+          type: string
+          format: date-time
+        eventos_lidos:
+          type: integer
+        linhas_descartadas:
+          type: integer
+        atualizado:
+          type: boolean
+
+security:
+  - cookieSessao: []
