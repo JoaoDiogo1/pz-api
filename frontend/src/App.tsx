@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import Login from './Login'
 import Marca from './Marca'
 import PainelServidor from './PainelServidor'
+import Jogadores from './Jogadores'
+import Estatisticas from './Estatisticas'
 import { quemSouEu, sair } from './api'
 import type { Usuario } from './api'
 
@@ -67,6 +69,13 @@ function App() {
           </header>
 
           <PainelServidor admin={usuario.admin} />
+
+          <div className="mt-4 grid items-start gap-4 md:grid-cols-3">
+            <Jogadores />
+            <div className="md:col-span-2">
+              <Estatisticas />
+            </div>
+          </div>
         </div>
       )}
     </main>

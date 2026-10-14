@@ -91,3 +91,40 @@ export async function buscarJob(id: string): Promise<Job> {
   const resposta = await pedir('/jobs/' + encodeURIComponent(id))
   return (await resposta.json()) as Job
 }
+
+// Foto de quem está online (GET /jogadores). disponivel = false quando o jogo
+// não respondeu na última consulta (servidor desligado ou carregando).
+export type FotoJogadores = {
+  jogadores: string[] | null
+  atualizado_em: string
+  disponivel: boolean
+}
+
+export async function buscarJogadores(): Promise<FotoJogadores> {
+  const resposta = await pedir('/jogadores')
+  return (await resposta.json()) as FotoJogadores
+}
+
+// Resumo de um jogador e relatório completo (GET /estatisticas).
+export type ResumoJogador = {
+  jogador: string
+  sessoes: number
+  minutos_jogados: number
+  ultima_entrada: string
+  online: boolean
+}
+
+export type RelatorioEstatisticas = {
+  jogadores: ResumoJogador[] | null
+  total_sessoes: number
+  pico_simultaneo: number
+  calculado_ate: string
+  eventos_lidos: number
+  linhas_descartadas: number
+  atualizado: boolean
+}
+
+export async function buscarEstatisticas(): Promise<RelatorioEstatisticas> {
+  const resposta = await pedir('/estatisticas')
+  return (await resposta.json()) as RelatorioEstatisticas
+}
