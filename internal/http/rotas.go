@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 
+	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/web"
 )
 
@@ -23,5 +24,5 @@ func (h *Handlers) Rotas() http.Handler {
 
 	web.Registrar(mux)
 
-	return mux
+	return origem.Exigir(h.segredoOrigem, mux)
 }

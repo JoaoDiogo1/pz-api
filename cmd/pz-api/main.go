@@ -25,6 +25,7 @@ import (
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
+	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
 	"github.com/JoaoDiogo1/pz-api/internal/rcon"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
@@ -112,6 +113,12 @@ func run() error {
 		return err
 	}
 	opcoes = append(opcoes, pzhttp.ComCookieSeguro(cookieSeguro))
+
+	segredoOrigem, err := lerSegredoOrigem()
+	if err != nil {
+		return err
+	}
+	opcoes = append(opcoes, pzhttp.ComSegredoOrigem(segredoOrigem))
 
 	opcoesEstatisticas, err := configurarEstatisticas(ctx, modoDemo)
 	if err != nil {
@@ -342,6 +349,22 @@ func configurarEstatisticas(ctx context.Context, modoDemo bool) ([]pzhttp.Opcao,
 
 	log.Printf("estatísticas ativadas: lendo %s (fuso %s) a cada %s", caminho, fuso, intervaloEstatisticas)
 	return []pzhttp.Opcao{pzhttp.ComEstatisticas(servico)}, nil
+}
+
+// lerSegredoOrigem lê PZ_SEGREDO_ORIGEM: o valor do cabeçalho secreto que o
+// CloudFront acrescenta (terraform output -raw segredo_origem). Vazia = não
+// confere (desenvolvimento local); curta demais é erro de configuração.
+func lerSegredoOrigem() (string, error) {
+	segredo := os.Getenv("PZ_SEGREDO_ORIGEM")
+	if segredo == "" {
+		log.Println("sem cabeçalho secreto (PZ_SEGREDO_ORIGEM vazia): aceita pedidos de qualquer origem")
+		return "", nil
+	}
+	if len(segredo) < origem.TamanhoMinimo {
+		return "", fmt.Errorf("PZ_SEGREDO_ORIGEM curta demais: use pelo menos %d caracteres", origem.TamanhoMinimo)
+	}
+	log.Println("cabeçalho secreto do CloudFront ligado: pedidos sem ele recebem 403")
+	return segredo, nil
 }
 
 // lerCookieSeguro lê PZ_COOKIE_SECURE. Vazia significa desligado; qualquer

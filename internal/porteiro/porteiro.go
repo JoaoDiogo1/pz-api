@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/JoaoDiogo1/pz-api/internal/limite"
+	"github.com/JoaoDiogo1/pz-api/internal/origem"
 )
 
 // limiteCorpo: o formulário só tem a senha; mais que isso é recusado.
@@ -42,10 +43,17 @@ type Porteiro struct {
 	hashSenha  []byte
 	esperaErro time.Duration // pausa depois de senha errada, para frear chutes
 	limite     *limite.Limitador
+	segredo    string // cabeçalho secreto do CloudFront; vazio = não confere
 }
 
 // Opcao ajusta o porteiro na hora de criá-lo.
 type Opcao func(*Porteiro)
+
+// ComSegredoOrigem liga a conferência do cabeçalho secreto do CloudFront: o
+// endereço direto da Lambda (Function URL) passa a responder 403.
+func ComSegredoOrigem(segredo string) Opcao {
+	return func(p *Porteiro) { p.segredo = segredo }
+}
 
 // ComLimite troca o limite de senhas erradas (os testes usam).
 func ComLimite(l *limite.Limitador) Opcao {
@@ -75,7 +83,7 @@ func (p *Porteiro) Rotas() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /porteiro/ligar", p.ligar)
 	mux.HandleFunc("GET /", p.pagina)
-	return mux
+	return origem.Exigir(p.segredo, mux)
 }
 
 // tela é o que o modelo HTML mostra.
@@ -112,7 +120,7 @@ func (p *Porteiro) pagina(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Porteiro) ligar(w http.ResponseWriter, r *http.Request) {
-	ip := limite.IPDoCliente(r, false)
+	ip := limite.IPDoCliente(r, p.segredo != "")
 	chave := limite.Chave(ip)
 	if bloqueado, falta := p.limite.Bloqueado(chave); bloqueado {
 		minutos := int((falta + time.Minute - 1) / time.Minute)

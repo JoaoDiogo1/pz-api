@@ -30,12 +30,13 @@ type chaveContexto string
 const chaveUsuario chaveContexto = "usuario"
 
 type Handlers struct {
-	servidor     *server.Servidor
-	usuarios     *auth.GerenciadorUsuarios
-	presenca     LeitorPresenca     // opcional: nil quando o RCON não está configurado
-	cookieSeguro bool               // se true, o cookie de sessão só viaja por HTTPS
-	estatisticas LeitorEstatisticas // opcional: nil quando não há fonte de log
-	limiteLogin  *limite.Limitador  // senhas erradas por IP
+	servidor      *server.Servidor
+	usuarios      *auth.GerenciadorUsuarios
+	presenca      LeitorPresenca     // opcional: nil quando o RCON não está configurado
+	cookieSeguro  bool               // se true, o cookie de sessão só viaja por HTTPS
+	estatisticas  LeitorEstatisticas // opcional: nil quando não há fonte de log
+	limiteLogin   *limite.Limitador  // senhas erradas por IP
+	segredoOrigem string             // cabeçalho secreto do CloudFront; vazio = não confere
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).
@@ -45,6 +46,13 @@ type Opcao func(*Handlers)
 // Deve ficar ligado sempre que a API for servida por HTTPS.
 func ComCookieSeguro(seguro bool) Opcao {
 	return func(h *Handlers) { h.cookieSeguro = seguro }
+}
+
+// ComSegredoOrigem liga a conferência do cabeçalho secreto que o CloudFront
+// acrescenta (pacote origem). Com ele ligado, o IP do visitante passa a vir
+// dos cabeçalhos do CloudFront (antes vinha o IP do próprio CloudFront).
+func ComSegredoOrigem(segredo string) Opcao {
+	return func(h *Handlers) { h.segredoOrigem = segredo }
 }
 
 // ComLimiteLogin troca o limite de tentativas do login (os testes usam).
@@ -80,7 +88,7 @@ type requisicaoLogin struct {
 }
 
 func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
-	ip := limite.IPDoCliente(r, false)
+	ip := limite.IPDoCliente(r, h.segredoOrigem != "")
 	chave := limite.Chave(ip)
 	if bloqueado, falta := h.limiteLogin.Bloqueado(chave); bloqueado {
 		responderMuitasTentativas(w, falta)

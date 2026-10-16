@@ -14,6 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/JoaoDiogo1/pz-api/internal/limite"
+	"github.com/JoaoDiogo1/pz-api/internal/origem"
 )
 
 const senhaCerta = "senha-do-admin"
@@ -255,6 +256,28 @@ func TestSenhaCertaZeraAsTentativas(t *testing.T) {
 	ligarDoIP(p, "203.0.113.7", "chute")
 	if rec := ligarDoIP(p, "203.0.113.7", senhaCerta); rec.Code == http.StatusTooManyRequests {
 		t.Fatal("a senha certa devia ter zerado a contagem")
+	}
+}
+
+func TestComSegredoRecusaAcessoDireto(t *testing.T) {
+	segredo := "segredo-de-teste-com-mais-de-32-caracteres"
+	p, err := New(&instanciaFalsa{estado: "stopped"}, hashDeTeste, ComSegredoOrigem(segredo))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	direto := httptest.NewRecorder()
+	p.Rotas().ServeHTTP(direto, httptest.NewRequest(http.MethodGet, "/", nil))
+	if direto.Code != http.StatusForbidden {
+		t.Fatalf("sem o cabeçalho: status = %d, queria 403", direto.Code)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set(origem.Cabecalho, segredo)
+	peloCloudFront := httptest.NewRecorder()
+	p.Rotas().ServeHTTP(peloCloudFront, req)
+	if peloCloudFront.Code != http.StatusOK {
+		t.Fatalf("com o cabeçalho: status = %d, queria 200", peloCloudFront.Code)
 	}
 }
 

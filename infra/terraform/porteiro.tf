@@ -78,8 +78,9 @@ resource "aws_lambda_function" "porteiro" {
 
   environment {
     variables = {
-      PORTEIRO_SENHA_HASH = var.porteiro_senha_hash
-      PZ_INSTANCE_ID      = var.instancia_jogo_id
+      PORTEIRO_SENHA_HASH     = var.porteiro_senha_hash
+      PORTEIRO_SEGREDO_ORIGEM = random_password.segredo_origem.result
+      PZ_INSTANCE_ID          = var.instancia_jogo_id
     }
   }
 

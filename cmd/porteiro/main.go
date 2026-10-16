@@ -4,6 +4,10 @@
 //	go run ./cmd/porteiro gerar-hash    pede a senha de admin (sem eco) e imprime o hash bcrypt
 //	go run ./cmd/porteiro               serve a página em :8081 (PORTEIRO_SENHA_HASH obrigatória)
 //
+// PORTEIRO_SEGREDO_ORIGEM (opcional; na AWS o Terraform preenche): o valor do
+// cabeçalho secreto que o CloudFront acrescenta. Com ela, quem chama a Lambda
+// direto, sem passar pelo CloudFront, recebe 403.
+//
 // Com PZ_DEMO=true usa a instância de mentira; sem ela, a máquina real
 // (PZ_INSTANCE_ID, AWS_REGION, AWS_PROFILE). Na AWS, o mesmo binário (com o
 // nome bootstrap) roda como função Lambda: a própria AWS define
@@ -32,6 +36,7 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
 	"github.com/JoaoDiogo1/pz-api/internal/demo"
 	"github.com/JoaoDiogo1/pz-api/internal/lambdaurl"
+	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/porteiro"
 )
 
@@ -66,7 +71,17 @@ func run() error {
 		return err
 	}
 
-	p, err := porteiro.New(instancia, []byte(hash))
+	var opcoes []porteiro.Opcao
+	if segredo := os.Getenv("PORTEIRO_SEGREDO_ORIGEM"); segredo != "" {
+		if len(segredo) < origem.TamanhoMinimo {
+			return fmt.Errorf("PORTEIRO_SEGREDO_ORIGEM curta demais: use pelo menos %d caracteres", origem.TamanhoMinimo)
+		}
+		opcoes = append(opcoes, porteiro.ComSegredoOrigem(segredo))
+	} else {
+		log.Println("porteiro sem cabeçalho secreto (PORTEIRO_SEGREDO_ORIGEM vazia): aceita pedidos de qualquer origem")
+	}
+
+	p, err := porteiro.New(instancia, []byte(hash), opcoes...)
 	if err != nil {
 		return err
 	}

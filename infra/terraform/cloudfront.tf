@@ -43,6 +43,12 @@ resource "aws_cloudfront_distribution" "painel" {
     connection_attempts = 1
     connection_timeout  = 2
 
+    # A senha combinada: sem ela a API responde 403 (segredo.tf).
+    custom_header {
+      name  = local.cabecalho_origem
+      value = random_password.segredo_origem.result
+    }
+
     custom_origin_config {
       http_port              = 8080
       https_port             = 443
@@ -56,6 +62,11 @@ resource "aws_cloudfront_distribution" "painel" {
   origin {
     origin_id   = "porteiro"
     domain_name = "${aws_lambda_function_url.porteiro.url_id}.lambda-url.${var.regiao}.on.aws"
+
+    custom_header {
+      name  = local.cabecalho_origem
+      value = random_password.segredo_origem.result
+    }
 
     custom_origin_config {
       http_port              = 80
