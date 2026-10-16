@@ -45,6 +45,16 @@ sudo -u pzapi env PZ_DB_PATH=/var/lib/pz-api/pz-api.db /usr/local/bin/pzadmin cr
   sem mexer nas que fazem o backup funcionar.
 - Anexar o grupo `pz-api-cloudfront` (saída do Terraform) à máquina, **sem remover** os atuais.
 
+**Firewall da própria máquina (ufw), descoberto no dia da AWS.** O servidor tem o `ufw` ativo, com política
+padrão DROP. Anexar o SG `pz-api-cloudfront` não basta: o pacote passa pela AWS, é barrado dentro da máquina e o
+CloudFront mostra o porteiro mesmo com a máquina ligada. Na aba do SERVIDOR (SSM), um comando por linha:
+
+    sudo ufw allow 8080/tcp comment 'pz-api via CloudFront (o SG restringe a origem)'
+    sudo ufw status numbered | grep 8080
+
+Pronto quando aparecerem duas regras `8080/tcp` (IPv4 e IPv6). Quem filtra a origem é o SG, pela lista de
+prefixos do CloudFront; o ufw só abre a porta.
+
 ## 5. Conferir
 
 - `journalctl -u pz-api -n 30 --no-pager` mostra "ligando o jogo ao iniciar" e "desligamento por ociosidade ativado".
