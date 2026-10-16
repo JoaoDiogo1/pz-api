@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/JoaoDiogo1/pz-api/internal/limite"
 )
 
 const senhaCerta = "senha-do-admin"
@@ -195,6 +197,64 @@ func TestCorpoGrandeDemaisERecusado(t *testing.T) {
 	rec := ligar(p, strings.Repeat("x", 2*limiteCorpo))
 	if rec.Code != http.StatusBadRequest || inst.ligou != 0 {
 		t.Errorf("status = %d, ligou = %d; queria 400 e 0", rec.Code, inst.ligou)
+	}
+}
+
+func ligarDoIP(p *Porteiro, ip, senha string) *httptest.ResponseRecorder {
+	corpo := url.Values{"senha": {senha}}.Encode()
+	req := httptest.NewRequest(http.MethodPost, "/porteiro/ligar", strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.RemoteAddr = ip
+	rec := httptest.NewRecorder()
+	p.Rotas().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestSenhaErradaDemaisBloqueiaOIP(t *testing.T) {
+	inst := &instanciaFalsa{estado: "stopped"}
+	p, err := New(inst, hashDeTeste, ComLimite(limite.New(2, 15*time.Minute)))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	p.esperaErro = 0
+
+	ligarDoIP(p, "203.0.113.7", "chute-1")
+	ligarDoIP(p, "203.0.113.7", "chute-2")
+
+	// Bloqueado: nem a senha certa liga até a janela acabar.
+	rec := ligarDoIP(p, "203.0.113.7", senhaCerta)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, queria 429", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "Tente de novo em 15 min.") {
+		t.Error("faltou o aviso com o tempo de espera")
+	}
+	if rec.Header().Get("Retry-After") != "900" {
+		t.Errorf("Retry-After = %q, queria 900", rec.Header().Get("Retry-After"))
+	}
+	if inst.ligou != 0 {
+		t.Fatalf("ligou = %d bloqueado, queria 0", inst.ligou)
+	}
+
+	// Outro IP (o admin em outra rede) liga normalmente.
+	if rec := ligarDoIP(p, "198.51.100.4", senhaCerta); rec.Code != http.StatusSeeOther {
+		t.Fatalf("outro IP: status = %d, queria 303", rec.Code)
+	}
+}
+
+func TestSenhaCertaZeraAsTentativas(t *testing.T) {
+	inst := &instanciaFalsa{estado: "running"}
+	p, err := New(inst, hashDeTeste, ComLimite(limite.New(2, 15*time.Minute)))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	p.esperaErro = 0
+
+	ligarDoIP(p, "203.0.113.7", "chute")
+	ligarDoIP(p, "203.0.113.7", senhaCerta) // 409 (já ligada), mas a senha confere
+	ligarDoIP(p, "203.0.113.7", "chute")
+	if rec := ligarDoIP(p, "203.0.113.7", senhaCerta); rec.Code == http.StatusTooManyRequests {
+		t.Fatal("a senha certa devia ter zerado a contagem")
 	}
 }
 

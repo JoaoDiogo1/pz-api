@@ -10,13 +10,24 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/JoaoDiogo1/pz-api/internal/limite"
 )
 
 // limiteCorpo: o formulário só tem a senha; mais que isso é recusado.
 const limiteCorpo = 1 << 10
+
+// Limite de senhas erradas por IP. A Lambda pode rodar em mais de uma cópia ao
+// mesmo tempo e cada uma conta separado: é um freio, não um muro. O muro é a
+// senha longa (o gerar-hash exige 12 caracteres) com bcrypt.
+const (
+	tentativasSenha = 5
+	janelaSenha     = 15 * time.Minute
+)
 
 // Instancia é o que o porteiro precisa da máquina do jogo. O adaptador EC2 da
 // API e a instância do modo demonstração já têm esses dois métodos.
@@ -30,14 +41,32 @@ type Porteiro struct {
 	instancia  Instancia
 	hashSenha  []byte
 	esperaErro time.Duration // pausa depois de senha errada, para frear chutes
+	limite     *limite.Limitador
+}
+
+// Opcao ajusta o porteiro na hora de criá-lo.
+type Opcao func(*Porteiro)
+
+// ComLimite troca o limite de senhas erradas (os testes usam).
+func ComLimite(l *limite.Limitador) Opcao {
+	return func(p *Porteiro) { p.limite = l }
 }
 
 // New confere o hash (bcrypt) da senha de admin e cria o porteiro.
-func New(i Instancia, hashSenha []byte) (*Porteiro, error) {
+func New(i Instancia, hashSenha []byte, opcoes ...Opcao) (*Porteiro, error) {
 	if _, err := bcrypt.Cost(hashSenha); err != nil {
 		return nil, fmt.Errorf("hash da senha de admin inválido (gere com: go run ./cmd/porteiro gerar-hash): %w", err)
 	}
-	return &Porteiro{instancia: i, hashSenha: hashSenha, esperaErro: time.Second}, nil
+	p := &Porteiro{
+		instancia:  i,
+		hashSenha:  hashSenha,
+		esperaErro: time.Second,
+		limite:     limite.New(tentativasSenha, janelaSenha),
+	}
+	for _, aplicar := range opcoes {
+		aplicar(p)
+	}
+	return p, nil
 }
 
 // Rotas: qualquer GET mostra a página (o CloudFront manda para cá qualquer
@@ -83,6 +112,17 @@ func (p *Porteiro) pagina(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Porteiro) ligar(w http.ResponseWriter, r *http.Request) {
+	ip := limite.IPDoCliente(r, false)
+	chave := limite.Chave(ip)
+	if bloqueado, falta := p.limite.Bloqueado(chave); bloqueado {
+		minutos := int((falta + time.Minute - 1) / time.Minute)
+		w.Header().Set("Retry-After", strconv.Itoa(int((falta+time.Second-1)/time.Second)))
+		t := telaDoEstado("stopped")
+		t.Erro = fmt.Sprintf("Muitas tentativas erradas. Tente de novo em %d min.", minutos)
+		p.mostrar(w, http.StatusTooManyRequests, t)
+		return
+	}
+
 	r.Body = http.MaxBytesReader(w, r.Body, limiteCorpo)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "pedido inválido", http.StatusBadRequest)
@@ -91,6 +131,10 @@ func (p *Porteiro) ligar(w http.ResponseWriter, r *http.Request) {
 
 	err := bcrypt.CompareHashAndPassword(p.hashSenha, []byte(r.PostFormValue("senha")))
 	if err != nil {
+		p.limite.Falhou(chave)
+		if bloqueado, _ := p.limite.Bloqueado(chave); bloqueado {
+			log.Printf("porteiro: %s bloqueado por %s depois de %d senhas erradas", ip, janelaSenha, tentativasSenha)
+		}
 		select { // a pausa freia quem tenta adivinhar a senha
 		case <-time.After(p.esperaErro):
 		case <-r.Context().Done():
@@ -101,6 +145,7 @@ func (p *Porteiro) ligar(w http.ResponseWriter, r *http.Request) {
 		p.mostrar(w, http.StatusUnauthorized, t)
 		return
 	}
+	p.limite.Acertou(chave)
 
 	estado, err := p.instancia.EstadoDaInstancia(r.Context())
 	if err != nil {
