@@ -7,14 +7,23 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
+	"github.com/JoaoDiogo1/pz-api/internal/limite"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
 
 const nomeCookieSessao = "pz_sessao"
+
+// Limite do login: 5 senhas erradas por IP a cada 15 minutos. Um amigo que
+// esqueceu a senha erra 2 ou 3 vezes; um robô chutando senhas é freado.
+const (
+	tentativasLogin = 5
+	janelaLogin     = 15 * time.Minute
+)
 
 type chaveContexto string
 
@@ -26,6 +35,7 @@ type Handlers struct {
 	presenca     LeitorPresenca     // opcional: nil quando o RCON não está configurado
 	cookieSeguro bool               // se true, o cookie de sessão só viaja por HTTPS
 	estatisticas LeitorEstatisticas // opcional: nil quando não há fonte de log
+	limiteLogin  *limite.Limitador  // senhas erradas por IP
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).
@@ -37,8 +47,13 @@ func ComCookieSeguro(seguro bool) Opcao {
 	return func(h *Handlers) { h.cookieSeguro = seguro }
 }
 
+// ComLimiteLogin troca o limite de tentativas do login (os testes usam).
+func ComLimiteLogin(l *limite.Limitador) Opcao {
+	return func(h *Handlers) { h.limiteLogin = l }
+}
+
 func NewHandlers(s *server.Servidor, u *auth.GerenciadorUsuarios, opcoes ...Opcao) *Handlers {
-	h := &Handlers{servidor: s, usuarios: u}
+	h := &Handlers{servidor: s, usuarios: u, limiteLogin: limite.New(tentativasLogin, janelaLogin)}
 	for _, aplicar := range opcoes {
 		aplicar(h)
 	}
@@ -65,6 +80,13 @@ type requisicaoLogin struct {
 }
 
 func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
+	ip := limite.IPDoCliente(r, false)
+	chave := limite.Chave(ip)
+	if bloqueado, falta := h.limiteLogin.Bloqueado(chave); bloqueado {
+		responderMuitasTentativas(w, falta)
+		return
+	}
+
 	var req requisicaoLogin
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "corpo da requisição inválido", http.StatusBadRequest)
@@ -74,12 +96,17 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	sessaoID, err := h.usuarios.Login(r.Context(), req.Username, req.Senha)
 	if err != nil {
 		if errors.Is(err, auth.ErrCredenciaisInvalidas) {
+			h.limiteLogin.Falhou(chave)
+			if bloqueado, _ := h.limiteLogin.Bloqueado(chave); bloqueado {
+				log.Printf("login: %s bloqueado por %s depois de %d senhas erradas", ip, janelaLogin, tentativasLogin)
+			}
 			http.Error(w, "credenciais inválidas", http.StatusUnauthorized)
 			return
 		}
 		http.Error(w, "erro ao fazer login", http.StatusInternalServerError)
 		return
 	}
+	h.limiteLogin.Acertou(chave)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     nomeCookieSessao,
@@ -92,6 +119,14 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	})
 
 	fmt.Fprintf(w, "login bem-sucedido\n")
+}
+
+// responderMuitasTentativas devolve 429 com o tempo de espera, em segundos no
+// cabeçalho Retry-After e em minutos na mensagem (que o painel mostra).
+func responderMuitasTentativas(w http.ResponseWriter, falta time.Duration) {
+	minutos := int((falta + time.Minute - 1) / time.Minute)
+	w.Header().Set("Retry-After", strconv.Itoa(int((falta+time.Second-1)/time.Second)))
+	http.Error(w, fmt.Sprintf("Muitas tentativas erradas. Tente de novo em %d min.", minutos), http.StatusTooManyRequests)
 }
 
 type respostaMe struct {

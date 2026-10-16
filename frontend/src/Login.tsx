@@ -24,6 +24,8 @@ function Login({ aoEntrar }: Props) {
     } catch (e) {
       if (e instanceof ErroAPI && e.status === 401) {
         setErro('Usuário ou senha incorretos.')
+      } else if (e instanceof ErroAPI && e.status === 429) {
+        setErro(e.message) // a API já diz quanto tempo esperar
       } else {
         setErro('Não foi possível entrar. Tente de novo em instantes.')
       }

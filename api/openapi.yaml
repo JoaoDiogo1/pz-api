@@ -55,6 +55,20 @@ paths:
               schema:
                 type: string
                 example: credenciais inválidas
+        '429':
+          description: |
+            Senhas erradas demais vindas do mesmo IP (5 a cada 15 minutos).
+            Nem a senha certa entra até o tempo acabar.
+          headers:
+            Retry-After:
+              description: Segundos até liberar
+              schema:
+                type: integer
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Muitas tentativas erradas. Tente de novo em 15 min.
 
   /logout:
     post:
