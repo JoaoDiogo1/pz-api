@@ -35,7 +35,7 @@ type LeitorGasto interface {
 	Atual(ctx context.Context) (custos.Gasto, error)
 }
 
-// ComSaude liga GET /admin/saude.
+// ComSaude liga GET /maquina (qualquer usuário logado vê a saúde da máquina).
 func ComSaude(l LeitorSaude) Opcao { return func(h *Handlers) { h.saude = l } }
 
 // ComDiagnostico liga GET /admin/diagnostico e /admin/diagnostico/{id}.

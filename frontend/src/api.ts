@@ -131,7 +131,7 @@ export async function buscarEstatisticas(): Promise<RelatorioEstatisticas> {
 
 // ---- Painel do admin (rotas /admin/*) ----
 
-// Saúde da máquina (GET /admin/saude). Tamanhos em bytes.
+// Saúde da máquina (GET /maquina), para qualquer usuário logado. Tamanhos em bytes.
 export type Saude = {
   cpu_percent: number
   nucleos: number
@@ -146,7 +146,7 @@ export type Saude = {
 }
 
 export async function buscarSaude(): Promise<Saude> {
-  const resposta = await pedir('/admin/saude')
+  const resposta = await pedir('/maquina')
   return (await resposta.json()) as Saude
 }
 

@@ -19,8 +19,10 @@ tags:
     description: Estado, ligar e desligar o servidor do jogo
   - name: jogadores
     description: Quem está online e tempo jogado
+  - name: painel
+    description: Informações do painel para qualquer usuário logado (saúde da máquina, mundo)
   - name: admin
-    description: Painel do admin (saúde, diagnóstico, log, eventos e gasto)
+    description: Painel do admin (diagnóstico, log, eventos e gasto)
 
 paths:
   /login:
@@ -246,11 +248,11 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
-  /admin/saude:
+  /maquina:
     get:
       operationId: saudeDaMaquina
-      tags: [admin]
-      summary: CPU, memória, disco e consumo do jogo (só admin)
+      tags: [painel]
+      summary: CPU, memória, disco e consumo do jogo (qualquer usuário logado)
       description: Lido do /proc da própria máquina, sem rodar comando.
       responses:
         '200':
@@ -261,8 +263,6 @@ paths:
                 $ref: '#/components/schemas/Saude'
         '401':
           $ref: '#/components/responses/NaoAutenticado'
-        '403':
-          $ref: '#/components/responses/AcessoNegado'
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':

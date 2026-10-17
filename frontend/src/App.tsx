@@ -122,12 +122,16 @@ function App() {
               <>
                 <PainelServidor admin={usuario.admin} />
 
-                {usuario.admin && (
+                {usuario.admin ? (
                   <div className="mt-4 grid items-start gap-4 md:grid-cols-3">
                     <div className="md:col-span-2">
                       <SaudeMaquina />
                     </div>
                     <GastoMes />
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <SaudeMaquina />
                   </div>
                 )}
 

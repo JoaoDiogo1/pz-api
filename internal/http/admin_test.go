@@ -69,7 +69,7 @@ func TestRotasDeAdminSoParaAdmin(t *testing.T) {
 	rotas := h.Rotas()
 	jogador := criarSessao(t, usuarios, "jogador", false)
 
-	for _, caminho := range []string{"/admin/saude", "/admin/diagnostico", "/admin/diagnostico/firewall", "/admin/log-jogo", "/admin/eventos", "/admin/gasto"} {
+	for _, caminho := range []string{"/admin/diagnostico", "/admin/diagnostico/firewall", "/admin/log-jogo", "/admin/eventos", "/admin/gasto"} {
 		if rec := pedirAdmin(t, rotas, caminho, nil); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s sem login: %d, esperava 401", caminho, rec.Code)
 		}
@@ -83,10 +83,34 @@ func TestRotasDeAdminSemConfiguracaoDao503(t *testing.T) {
 	h, usuarios := montarHandlersDeTeste(t)
 	rotas := h.Rotas()
 	admin := criarSessao(t, usuarios, "admin", true)
-	for _, caminho := range []string{"/admin/saude", "/admin/diagnostico", "/admin/diagnostico/firewall", "/admin/log-jogo", "/admin/eventos", "/admin/gasto"} {
+	for _, caminho := range []string{"/admin/diagnostico", "/admin/diagnostico/firewall", "/admin/log-jogo", "/admin/eventos", "/admin/gasto"} {
 		if rec := pedirAdmin(t, rotas, caminho, admin); rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s: %d, esperava 503", caminho, rec.Code)
 		}
+	}
+}
+
+func TestSaudeDaMaquinaParaTodosOsLogados(t *testing.T) {
+	h, usuarios := montarHandlersDeTeste(t)
+	rotas := h.Rotas()
+	jogador := criarSessao(t, usuarios, "jogador", false)
+
+	if rec := pedirAdmin(t, rotas, "/maquina", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("sem login: %d, esperava 401", rec.Code)
+	}
+	if rec := pedirAdmin(t, rotas, "/maquina", jogador); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("jogador, sem leitor configurado: %d, esperava 503", rec.Code)
+	}
+
+	ComSaude(saudeFalsa{})(h)
+	rotas = h.Rotas()
+	rec := pedirAdmin(t, rotas, "/maquina", jogador)
+	var s maquina.Saude
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &s) != nil || s.Nucleos != 4 {
+		t.Errorf("jogador: status %d, corpo %s", rec.Code, rec.Body)
+	}
+	if rec := pedirAdmin(t, rotas, "/admin/saude", jogador); rec.Code == http.StatusOK {
+		t.Errorf("/admin/saude ainda responde 200; a rota mudou para /maquina")
 	}
 }
 
@@ -105,7 +129,7 @@ func TestPainelDeAdminConfigurado(t *testing.T) {
 	admin := criarSessao(t, usuarios, "admin", true)
 
 	t.Run("saude", func(t *testing.T) {
-		rec := pedirAdmin(t, rotas, "/admin/saude", admin)
+		rec := pedirAdmin(t, rotas, "/maquina", admin)
 		var s maquina.Saude
 		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &s) != nil || s.Nucleos != 4 {
 			t.Errorf("status %d, corpo %s", rec.Code, rec.Body)
