@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -33,6 +34,7 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
 	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
+	"github.com/JoaoDiogo1/pz-api/internal/ranking"
 	"github.com/JoaoDiogo1/pz-api/internal/rcon"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
@@ -142,6 +144,14 @@ func run() error {
 		return err
 	}
 	opcoes = append(opcoes, opcoesAdmin...)
+
+	opcaoRanking, err := configurarRanking(modoDemo, s)
+	if err != nil {
+		return err
+	}
+	if opcaoRanking != nil {
+		opcoes = append(opcoes, opcaoRanking)
+	}
 
 	opcaoMundo, err := configurarMundo(modoDemo)
 	if err != nil {
@@ -436,6 +446,36 @@ func configurarAdmin(ctx context.Context, modoDemo bool, remoto server.ExecutorR
 		log.Printf("gasto do mês ativado: Cost Explorer no máximo 1x por dia (guardado em %s)", cache)
 	}
 	return opcoes, nil
+}
+
+// configurarRanking liga o ranking e as temporadas. Lê os *PerkLog.txt da
+// mesma pasta de logs das estatísticas (PZ_LOG_USUARIOS, no fuso PZ_LOG_FUSO);
+// se PZ_LOG_USUARIOS for um arquivo, usa a pasta dele.
+func configurarRanking(modoDemo bool, s *store.Store) (pzhttp.Opcao, error) {
+	pasta := os.Getenv("PZ_LOG_USUARIOS")
+	if pasta == "" && modoDemo {
+		var err error
+		if pasta, err = demo.NewPastaPerkLog(time.Now()); err != nil {
+			return nil, fmt.Errorf("criar o PerkLog de demonstração: %w", err)
+		}
+	}
+	if pasta == "" {
+		log.Println("ranking desativado (PZ_LOG_USUARIOS vazia)")
+		return nil, nil
+	}
+	if info, err := os.Stat(pasta); err == nil && !info.IsDir() {
+		pasta = filepath.Dir(pasta)
+	}
+	nomeFuso := os.Getenv("PZ_LOG_FUSO")
+	if nomeFuso == "" {
+		nomeFuso = "UTC"
+	}
+	fuso, err := time.LoadLocation(nomeFuso)
+	if err != nil {
+		return nil, fmt.Errorf("PZ_LOG_FUSO inválida (%q): %w", nomeFuso, err)
+	}
+	log.Printf("ranking ativado: PerkLog em %s (fuso %s)", pasta, fuso)
+	return pzhttp.ComRanking(ranking.NewLeitor(pasta, fuso), s), nil
 }
 
 // configurarMundo liga GET /mundo (versão, mapa, mods e regras do mundo) a

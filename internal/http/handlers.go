@@ -49,6 +49,10 @@ type Handlers struct {
 
 	// Informações do mundo para todos (mundo.go); opcional.
 	mundo LeitorMundo
+
+	// Ranking e temporadas (ranking.go); opcionais.
+	ranking    LeitorRanking
+	temporadas Temporadas
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

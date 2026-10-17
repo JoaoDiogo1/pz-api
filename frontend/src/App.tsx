@@ -10,6 +10,7 @@ import GastoMes from './GastoMes'
 import Eventos from './Eventos'
 import Diagnostico from './Diagnostico'
 import AntesDeEntrar from './AntesDeEntrar'
+import Ranking from './Ranking'
 import { quemSouEu, sair } from './api'
 import type { Usuario } from './api'
 
@@ -146,6 +147,10 @@ function App() {
                     <Estatisticas />
                   </div>
                 )}
+
+                <div className="mt-4">
+                  <Ranking admin={usuario.admin} />
+                </div>
 
                 <div className="mt-4">
                   <AntesDeEntrar />

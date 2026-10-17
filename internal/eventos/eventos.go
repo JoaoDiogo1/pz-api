@@ -12,12 +12,13 @@ import (
 
 // Tipos de evento (o painel escolhe o ícone e a cor por eles).
 const (
-	TipoLigar    = "ligar"
-	TipoDesligar = "desligar"
-	TipoPronto   = "pronto"
-	TipoBackup   = "backup"
-	TipoFalha    = "falha"
-	TipoAPI      = "api"
+	TipoLigar     = "ligar"
+	TipoDesligar  = "desligar"
+	TipoPronto    = "pronto"
+	TipoBackup    = "backup"
+	TipoFalha     = "falha"
+	TipoTemporada = "temporada"
+	TipoAPI       = "api"
 )
 
 // Evento é uma linha do histórico.

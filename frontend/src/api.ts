@@ -165,6 +165,68 @@ export async function buscarMundo(): Promise<InfoMundo> {
   return (await resposta.json()) as InfoMundo
 }
 
+// Ranking da temporada (GET /ranking), tirado do PerkLog do jogo.
+export type JogadorRanking = {
+  nome: string
+  horas_vivo: number
+  maior_vida: number
+  vivo: boolean
+  mortes: number
+  soma_niveis: number
+  ultima_vez: string
+}
+
+export type Especialista = {
+  habilidade: string
+  rotulo: string
+  nivel: number
+  jogadores: string[]
+}
+
+export type Morte = {
+  jogador: string
+  quando: string
+  horas: number
+}
+
+export type Ranking = {
+  desde?: string
+  jogadores: JogadorRanking[]
+  especialistas: Especialista[]
+  mortes: Morte[]
+  dias_sem_mortes: number
+  calculado_em: string
+}
+
+export type Temporada = {
+  id: number
+  nome: string
+  inicio: string
+  fim?: string
+  foto?: Ranking
+}
+
+export type RespostaRanking = Ranking & { temporada: Temporada | null }
+
+export async function buscarRanking(): Promise<RespostaRanking> {
+  const resposta = await pedir('/ranking')
+  return (await resposta.json()) as RespostaRanking
+}
+
+export async function listarTemporadas(): Promise<Temporada[]> {
+  const resposta = await pedir('/temporadas')
+  return (await resposta.json()) as Temporada[]
+}
+
+// Só admin: encerra a temporada atual (guardando o ranking final) e abre outra.
+export async function novaTemporada(nome: string, inicio: string): Promise<void> {
+  await pedir('/servidor/temporada', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome, inicio }),
+  })
+}
+
 // ---- Painel do admin (rotas /admin/*) ----
 
 // Saúde da máquina (GET /maquina), para qualquer usuário logado. Tamanhos em bytes.
@@ -227,7 +289,7 @@ export type Evento = {
   id: number
   quando: string
   quem: string
-  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'api'
+  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'temporada' | 'api'
   detalhe: string
 }
 

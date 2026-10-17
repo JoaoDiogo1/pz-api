@@ -90,6 +90,21 @@ func (s *Store) CriarTabelas(ctx context.Context) error {
 		return fmt.Errorf("criar tabela eventos: %w", err)
 	}
 
+	// Temporadas do ranking: a aberta tem fim_ms NULL; ao encerrar, a foto
+	// final do ranking fica guardada em JSON.
+	_, err = s.db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS temporadas (
+			id        INTEGER PRIMARY KEY AUTOINCREMENT,
+			nome      TEXT NOT NULL,
+			inicio_ms INTEGER NOT NULL,
+			fim_ms    INTEGER,
+			foto      TEXT
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("criar tabela temporadas: %w", err)
+	}
+
 	return nil
 }
 
@@ -232,6 +247,75 @@ func (s *Store) ListarEventos(ctx context.Context, limite int) ([]eventos.Evento
 		}
 		e.Quando = time.UnixMilli(ms).UTC()
 		lista = append(lista, e)
+	}
+	return lista, linhas.Err()
+}
+
+// Temporada é um período do ranking (normalmente, um mundo).
+type Temporada struct {
+	ID     int64
+	Nome   string
+	Inicio time.Time
+	Fim    *time.Time // nil = é a temporada atual
+	Foto   string     // ranking final em JSON; vazio na atual
+}
+
+// TemporadaAtual devolve a temporada aberta, ou nil se não houver nenhuma.
+func (s *Store) TemporadaAtual(ctx context.Context) (*Temporada, error) {
+	lista, err := s.consultarTemporadas(ctx, `WHERE fim_ms IS NULL ORDER BY id DESC LIMIT 1`)
+	if err != nil || len(lista) == 0 {
+		return nil, err
+	}
+	return &lista[0], nil
+}
+
+// ListarTemporadas devolve todas, da mais recente para a mais antiga.
+func (s *Store) ListarTemporadas(ctx context.Context) ([]Temporada, error) {
+	return s.consultarTemporadas(ctx, `ORDER BY id DESC`)
+}
+
+// AbrirTemporada encerra a atual (se houver) com a foto final e abre uma
+// nova, numa transação só: nunca ficam duas abertas.
+func (s *Store) AbrirTemporada(ctx context.Context, nome string, inicio, agora time.Time, fotoDaAnterior string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("abrir transação: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE temporadas SET fim_ms = ?, foto = ? WHERE fim_ms IS NULL`,
+		agora.UnixMilli(), fotoDaAnterior); err != nil {
+		return fmt.Errorf("encerrar temporada: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO temporadas (nome, inicio_ms) VALUES (?, ?)`, nome, inicio.UnixMilli()); err != nil {
+		return fmt.Errorf("criar temporada: %w", err)
+	}
+	return tx.Commit()
+}
+
+func (s *Store) consultarTemporadas(ctx context.Context, resto string) ([]Temporada, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT id, nome, inicio_ms, fim_ms, foto FROM temporadas `+resto)
+	if err != nil {
+		return nil, fmt.Errorf("listar temporadas: %w", err)
+	}
+	defer linhas.Close()
+	lista := []Temporada{}
+	for linhas.Next() {
+		var t Temporada
+		var inicio int64
+		var fim sql.NullInt64
+		var foto sql.NullString
+		if err := linhas.Scan(&t.ID, &t.Nome, &inicio, &fim, &foto); err != nil {
+			return nil, fmt.Errorf("ler temporada: %w", err)
+		}
+		t.Inicio = time.UnixMilli(inicio).UTC()
+		if fim.Valid {
+			f := time.UnixMilli(fim.Int64).UTC()
+			t.Fim = &f
+		}
+		t.Foto = foto.String
+		lista = append(lista, t)
 	}
 	return lista, linhas.Err()
 }
