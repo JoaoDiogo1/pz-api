@@ -76,10 +76,10 @@ ler_betakey() { # branch montada hoje ("" = pública)
 	grep '"BetaKey"' "$MANIFESTO" | tail -1 | awk -F'"' '{print $4}' || true
 }
 
-args_branch=()
-if [ "$branch" != "public" ]; then
-	args_branch=(-beta "$branch")
-fi
+# Sempre passa -beta, inclusive "public": sem ele o SteamCMD continua na
+# BetaKey gravada no appmanifest (foi assim que a 42.19 não saiu do lugar em
+# 16/10). +app_info_update 1 antes faz o SteamCMD reler a lista de branches.
+args_branch=(-beta "$branch")
 
 # ---- Plano --------------------------------------------------------------------
 echo "== Troca de versão do Project Zomboid =="
@@ -92,7 +92,7 @@ if [ "$novo_mundo" -eq 1 ]; then
 else
 	echo "Novo mundo:         não (o mundo atual continua)"
 fi
-echo "Comando do SteamCMD: $PZ_STEAMCMD +force_install_dir $PZ_DIR_INSTALACAO +login anonymous +app_update $APP_ID ${args_branch[*]} validate +quit"
+echo "Comando do SteamCMD: $PZ_STEAMCMD +force_install_dir $PZ_DIR_INSTALACAO +login anonymous +app_info_update 1 +app_update $APP_ID ${args_branch[*]} validate +quit"
 
 if [ "$confirmar" -ne 1 ]; then
 	echo
@@ -131,7 +131,7 @@ fi
 build_antes=$(ler_buildid)
 echo "[2/4] atualizando pelo SteamCMD (pode levar vários minutos)..."
 saida=$(como_jogo "$PZ_STEAMCMD" +force_install_dir "$PZ_DIR_INSTALACAO" +login anonymous \
-	+app_update "$APP_ID" "${args_branch[@]}" validate +quit 2>&1) || true
+	+app_info_update 1 +app_update "$APP_ID" "${args_branch[@]}" validate +quit 2>&1) || true
 echo "$saida" | tail -5
 if ! grep -qF "Success! App '$APP_ID' fully installed." <<<"$saida"; then
 	falhar "o SteamCMD não confirmou a instalação. O mundo não foi mexido; o jogo continua parado."

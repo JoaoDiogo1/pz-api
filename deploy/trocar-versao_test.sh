@@ -56,12 +56,14 @@ if bash "$SCRIPT" --branch 42.19 --confirmar >/dev/null 2>&1 &&
 	ok "atualiza na branch 42.19 e mantém o mundo"
 else erro "atualização simples"; fi
 
-# 3. Branch pública: sem -beta no SteamCMD.
+# 3. Branch pública: passa "-beta public" explícito e relê a lista de branches
+#    (sem isso o SteamCMD fica na BetaKey antiga do appmanifest).
 montar
 bash "$SCRIPT" --branch public --confirmar >/dev/null 2>&1
-if [ -f "$T/steam-args" ] && ! grep -q -- "-beta" "$T/steam-args"; then
-	ok "branch public não passa -beta"
-else erro "branch public passou -beta"; fi
+if [ -f "$T/steam-args" ] && grep -q -- "-beta public validate" "$T/steam-args" &&
+	grep -q -- "+app_info_update 1 +app_update" "$T/steam-args"; then
+	ok "branch public passa -beta public e +app_info_update 1"
+else erro "branch public sem -beta public ou sem +app_info_update"; fi
 
 # 4. Novo mundo: arquiva (renomeia) mundo e banco, nunca apaga.
 montar
