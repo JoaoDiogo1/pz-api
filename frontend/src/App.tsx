@@ -9,6 +9,7 @@ import SaudeMaquina from './SaudeMaquina'
 import GastoMes from './GastoMes'
 import Eventos from './Eventos'
 import Diagnostico from './Diagnostico'
+import AntesDeEntrar from './AntesDeEntrar'
 import { quemSouEu, sair } from './api'
 import type { Usuario } from './api'
 
@@ -145,6 +146,10 @@ function App() {
                     <Estatisticas />
                   </div>
                 )}
+
+                <div className="mt-4">
+                  <AntesDeEntrar />
+                </div>
               </>
             )}
           </div>

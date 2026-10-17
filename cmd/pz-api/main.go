@@ -29,6 +29,7 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
 	"github.com/JoaoDiogo1/pz-api/internal/logjogo"
 	"github.com/JoaoDiogo1/pz-api/internal/maquina"
+	"github.com/JoaoDiogo1/pz-api/internal/mundo"
 	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
 	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
@@ -141,6 +142,14 @@ func run() error {
 		return err
 	}
 	opcoes = append(opcoes, opcoesAdmin...)
+
+	opcaoMundo, err := configurarMundo(modoDemo)
+	if err != nil {
+		return err
+	}
+	if opcaoMundo != nil {
+		opcoes = append(opcoes, opcaoMundo)
+	}
 
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
 
@@ -427,6 +436,29 @@ func configurarAdmin(ctx context.Context, modoDemo bool, remoto server.ExecutorR
 		log.Printf("gasto do mês ativado: Cost Explorer no máximo 1x por dia (guardado em %s)", cache)
 	}
 	return opcoes, nil
+}
+
+// configurarMundo liga GET /mundo (versão, mapa, mods e regras do mundo) a
+// partir de PZ_MUNDO_INI (o servertest.ini). PZ_WORKSHOP_DIR dá o nome dos
+// mods e PZ_LOG_CONSOLE, a versão do jogo; as duas são opcionais.
+func configurarMundo(modoDemo bool) (pzhttp.Opcao, error) {
+	cfg := mundo.Config{
+		Ini:      os.Getenv("PZ_MUNDO_INI"),
+		Workshop: os.Getenv("PZ_WORKSHOP_DIR"),
+		Console:  os.Getenv("PZ_LOG_CONSOLE"),
+	}
+	if cfg.Ini == "" && modoDemo {
+		var err error
+		if cfg.Ini, cfg.Workshop, cfg.Console, err = demo.NewMundo(); err != nil {
+			return nil, fmt.Errorf("criar o mundo de demonstração: %w", err)
+		}
+	}
+	if cfg.Ini == "" {
+		log.Println("informações do mundo desativadas (PZ_MUNDO_INI vazia)")
+		return nil, nil
+	}
+	log.Printf("informações do mundo: lendo %s", cfg.Ini)
+	return pzhttp.ComMundo(mundo.New(cfg)), nil
 }
 
 // lerSegredoOrigem lê PZ_SEGREDO_ORIGEM: o valor do cabeçalho secreto que o

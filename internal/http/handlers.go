@@ -46,6 +46,9 @@ type Handlers struct {
 	logJogo     *logjogo.Leitor
 	eventos     Eventos
 	gasto       LeitorGasto
+
+	// Informações do mundo para todos (mundo.go); opcional.
+	mundo LeitorMundo
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

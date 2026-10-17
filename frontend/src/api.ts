@@ -129,6 +129,42 @@ export async function buscarEstatisticas(): Promise<RelatorioEstatisticas> {
   return (await resposta.json()) as RelatorioEstatisticas
 }
 
+// O que um amigo precisa saber antes de entrar (GET /mundo).
+export type ItemWorkshop = {
+  id: string
+  nome?: string
+  link: string
+  mods: string[]
+}
+
+export type RegraMundo = {
+  grupo: string
+  rotulo: string
+  texto: string
+  descricao?: string
+}
+
+export type OpcaoMundo = {
+  chave: string
+  valor: string
+  texto: string
+  descricao?: string
+}
+
+export type InfoMundo = {
+  versao?: string
+  mapa: string[]
+  workshop: ItemWorkshop[]
+  mods_soltos: string[]
+  regras: RegraMundo[]
+  todas: OpcaoMundo[]
+}
+
+export async function buscarMundo(): Promise<InfoMundo> {
+  const resposta = await pedir('/mundo')
+  return (await resposta.json()) as InfoMundo
+}
+
 // ---- Painel do admin (rotas /admin/*) ----
 
 // Saúde da máquina (GET /maquina), para qualquer usuário logado. Tamanhos em bytes.
