@@ -6,6 +6,7 @@ package porteiro
 
 import (
 	"context"
+	"embed"
 	"fmt"
 	"html/template"
 	"log"
@@ -18,6 +19,12 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/limite"
 	"github.com/JoaoDiogo1/pz-api/internal/origem"
 )
+
+// fundos: a cena da cidade em pixel art (animada e parada), embutida no
+// binário, porque com a máquina desligada não existe outro lugar para buscá-la.
+//
+//go:embed fundos/cidade.gif fundos/cidade.png
+var fundos embed.FS
 
 // limiteCorpo: o formulário só tem a senha; mais que isso é recusado.
 const limiteCorpo = 1 << 10
@@ -82,6 +89,8 @@ func New(i Instancia, hashSenha []byte, opcoes ...Opcao) (*Porteiro, error) {
 func (p *Porteiro) Rotas() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /porteiro/ligar", p.ligar)
+	mux.HandleFunc("GET /porteiro/fundo.gif", servirFundo("fundos/cidade.gif", "image/gif"))
+	mux.HandleFunc("GET /porteiro/fundo.png", servirFundo("fundos/cidade.png", "image/png"))
 	mux.HandleFunc("GET /", p.pagina)
 	return origem.Exigir(p.segredo, mux)
 }
@@ -179,6 +188,21 @@ func (p *Porteiro) ligar(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// servirFundo entrega uma imagem embutida. O navegador guarda por um dia (o
+// CloudFront não guarda nada deste caminho).
+func servirFundo(nome, tipo string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		dados, err := fundos.ReadFile(nome)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", tipo)
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Write(dados)
+	}
+}
+
 func (p *Porteiro) mostrar(w http.ResponseWriter, status int, t tela) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // o CloudFront nunca guarda esta página
@@ -196,8 +220,12 @@ var modelo = template.Must(template.New("porteiro").Parse(`<!doctype html>
 {{if .Atualizar}}<meta http-equiv="refresh" content="{{.Atualizar}}">{{end}}
 <title>pz-api · {{.Titulo}}</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #09090b; color: #f4f4f5; font-family: system-ui, sans-serif; }
-  main { width: min(360px, calc(100% - 32px)); background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 24px; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; background-color: #09090b; color: #f4f4f5; font-family: system-ui, sans-serif; }
+  /* A cena em pixel art no topo, desbotando para o escuro (versão parada para quem reduz animações). */
+  .cena { position: fixed; inset: 0 0 auto 0; aspect-ratio: 16 / 9; min-height: 420px; max-height: 100vh; background: #09090b url(/porteiro/fundo.gif) center top / cover no-repeat; image-rendering: pixelated; z-index: -2; }
+  .cena::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(9,9,11,0.1), rgba(9,9,11,0.45) 60%, #09090b); }
+  @media (prefers-reduced-motion: reduce) { .cena { background-image: url(/porteiro/fundo.png); } }
+  main { box-sizing: border-box; width: min(360px, calc(100% - 32px)); margin: max(28vh, 160px) 0 48px; background: rgba(24,24,27,0.88); border: 1px solid #27272a; border-radius: 12px; padding: 24px; backdrop-filter: blur(4px); }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 20px; }
   .icone { width: 32px; height: 32px; border-radius: 8px; background: #7c3aed; }
   h1 { font-size: 18px; margin: 0 0 6px; }
@@ -210,6 +238,7 @@ var modelo = template.Must(template.New("porteiro").Parse(`<!doctype html>
 </style>
 </head>
 <body>
+<div class="cena" aria-hidden="true"></div>
 <main>
   <div class="marca"><span class="icone"></span>pz-api</div>
   <h1>{{.Titulo}}</h1>

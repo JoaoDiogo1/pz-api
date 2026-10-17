@@ -281,6 +281,19 @@ func TestComSegredoRecusaAcessoDireto(t *testing.T) {
 	}
 }
 
+func TestFundoDaPaginaEmbutido(t *testing.T) {
+	p, _ := montar(t, "stopped")
+	for caminho, tipo := range map[string]string{"/porteiro/fundo.gif": "image/gif", "/porteiro/fundo.png": "image/png"} {
+		rec := pedirPagina(p, caminho)
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != tipo || rec.Body.Len() < 1000 {
+			t.Errorf("%s: status %d, tipo %q, %d bytes", caminho, rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+		}
+	}
+	if corpo := pedirPagina(p, "/").Body.String(); !strings.Contains(corpo, "/porteiro/fundo.gif") || !strings.Contains(corpo, "/porteiro/fundo.png") {
+		t.Error("a página não usa a cena de fundo")
+	}
+}
+
 func TestNewRecusaHashInvalido(t *testing.T) {
 	if _, err := New(&instanciaFalsa{}, []byte(senhaCerta)); err == nil {
 		t.Error("New aceitou a senha em texto puro no lugar do hash")
