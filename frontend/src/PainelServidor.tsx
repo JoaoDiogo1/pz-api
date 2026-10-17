@@ -90,8 +90,8 @@ function PainelServidor({ admin }: Props) {
   const podeDesligar = (estado === 'pronto' || estado === 'carregando') && !jobAtivo
 
   return (
-    <section className="mt-6 space-y-4">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+    <section className="space-y-4">
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/85 p-5 backdrop-blur-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm text-zinc-400">Servidor do jogo</p>
@@ -181,7 +181,7 @@ function CartaoJob({ job, aoFechar }: { job: Job; aoFechar: () => void }) {
   if (terminou) borda = deuCerto ? 'border-emerald-900' : 'border-red-900'
 
   return (
-    <div className={`rounded-xl border bg-zinc-900 p-4 ${borda}`} data-job-estado={job.estado}>
+    <div className={`rounded-xl border bg-zinc-900/85 p-4 backdrop-blur-sm ${borda}`} data-job-estado={job.estado}>
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           {!terminou && (

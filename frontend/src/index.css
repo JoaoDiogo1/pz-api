@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+/* Fundos em pixel art: arte original de 320x180 ampliada sem suavização.
+   A caixa tem a proporção da cena (16:9), com uma altura mínima no celular
+   (aí a cena é cortada dos lados, mantendo o centro). */
+.fundo,
+.fundo-tamanho {
+  aspect-ratio: 16 / 9;
+  min-height: 420px;
+  max-height: 100vh;
+}
+
+.fundo {
+  background-color: #09090b;
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
+  image-rendering: pixelated;
+}
+
+.fundo-cidade {
+  background-image: url("./assets/fundos/cidade.gif");
+}
+
+.fundo-mata {
+  background-image: url("./assets/fundos/mata.gif");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fundo-cidade {
+    background-image: url("./assets/fundos/cidade.png");
+  }
+
+  .fundo-mata {
+    background-image: url("./assets/fundos/mata.png");
+  }
+}

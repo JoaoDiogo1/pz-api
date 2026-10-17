@@ -19,3 +19,23 @@ export function motivoIndisponivel(mensagem: string): string {
   const frase = mensagem.charAt(0).toUpperCase() + mensagem.slice(1)
   return frase.endsWith('.') ? frase : frase + '.'
 }
+
+// bytesEmGB: 12025908428 vira "11,2"; usa base 1024, como o free e o df.
+export function bytesEmGB(bytes: number): string {
+  return (bytes / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
+}
+
+// duracao: 4320 segundos vira "1h 12min".
+export function duracao(segundos: number): string {
+  return minutosEmHoras(Math.floor(segundos / 60))
+}
+
+// dolares: 3.4 vira "US$ 3,40".
+export function dolares(valor: number): string {
+  return 'US$ ' + valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+// hora: "2026-10-14T21:39:49Z" vira "14/10, 18:39" (no fuso do navegador).
+export function diaHora(iso: string): string {
+  return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}

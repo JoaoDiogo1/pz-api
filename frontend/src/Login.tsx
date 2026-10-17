@@ -41,7 +41,7 @@ function Login({ aoEntrar }: Props) {
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 px-4">
       <Marca />
 
-      <form onSubmit={enviar} className="w-full max-w-sm space-y-4 rounded-xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl">
+      <form onSubmit={enviar} className="w-full max-w-sm space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/85 p-6 shadow-xl backdrop-blur-sm">
         <div>
           <h1 className="text-lg font-semibold">Entrar</h1>
           <p className="text-sm text-zinc-400">Acesse o painel do servidor</p>

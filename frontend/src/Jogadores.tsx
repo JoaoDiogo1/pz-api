@@ -32,7 +32,7 @@ function Jogadores() {
   const nomes = foto?.jogadores ?? []
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5" data-jogadores={foto ? nomes.length : ''}>
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/85 p-5 backdrop-blur-sm" data-jogadores={foto ? nomes.length : ''}>
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-zinc-400">Jogadores online</p>
         {foto?.disponivel && (

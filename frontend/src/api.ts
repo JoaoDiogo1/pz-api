@@ -128,3 +128,90 @@ export async function buscarEstatisticas(): Promise<RelatorioEstatisticas> {
   const resposta = await pedir('/estatisticas')
   return (await resposta.json()) as RelatorioEstatisticas
 }
+
+// ---- Painel do admin (rotas /admin/*) ----
+
+// Saúde da máquina (GET /admin/saude). Tamanhos em bytes.
+export type Saude = {
+  cpu_percent: number
+  nucleos: number
+  mem_total: number
+  mem_usada: number
+  swap_total: number
+  swap_usada: number
+  disco_total: number
+  disco_usado: number
+  ligada_ha_segundos: number
+  jogo: { pid: number; mem_usada: number; heap_max: number } | null
+}
+
+export async function buscarSaude(): Promise<Saude> {
+  const resposta = await pedir('/admin/saude')
+  return (await resposta.json()) as Saude
+}
+
+// Um botão do diagnóstico: o painel só conhece o id, nunca o comando.
+export type ComandoDiagnostico = {
+  id: string
+  nome: string
+  descricao: string
+  exibido: string
+}
+
+export type ResultadoDiagnostico = ComandoDiagnostico & {
+  saida: string
+  erro?: string
+  executado_em: string
+}
+
+export async function listarDiagnosticos(): Promise<ComandoDiagnostico[]> {
+  const resposta = await pedir('/admin/diagnostico')
+  return (await resposta.json()) as ComandoDiagnostico[]
+}
+
+export async function rodarDiagnostico(id: string): Promise<ResultadoDiagnostico> {
+  const resposta = await pedir('/admin/diagnostico/' + encodeURIComponent(id))
+  return (await resposta.json()) as ResultadoDiagnostico
+}
+
+// Trecho novo do log do console do jogo (GET /admin/log-jogo?desde=N).
+export type TrechoLog = {
+  linhas: string[]
+  proximo: number
+  reiniciado: boolean
+}
+
+export async function buscarLogJogo(desde: number): Promise<TrechoLog> {
+  const resposta = await pedir('/admin/log-jogo?desde=' + desde)
+  return (await resposta.json()) as TrechoLog
+}
+
+// Histórico (GET /admin/eventos), do mais recente ao mais antigo.
+export type Evento = {
+  id: number
+  quando: string
+  quem: string
+  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'api'
+  detalhe: string
+}
+
+export async function buscarEventos(limite = 30): Promise<Evento[]> {
+  const resposta = await pedir('/admin/eventos?limite=' + limite)
+  return (await resposta.json()) as Evento[]
+}
+
+// Gasto do mês na AWS (GET /admin/gasto), consultado no máximo 1x por dia.
+export type Gasto = {
+  mes: string
+  valor: number
+  previsao: number | null
+  moeda: string
+  limite: number
+  consultado_em: string
+  aviso?: string
+}
+
+export async function buscarGasto(): Promise<Gasto> {
+  const resposta = await pedir('/admin/gasto')
+  return (await resposta.json()) as Gasto
+}
