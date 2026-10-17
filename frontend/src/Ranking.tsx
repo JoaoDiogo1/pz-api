@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErroAPI, buscarRanking, listarTemporadas, novaTemporada } from './api'
-import type { Ranking as DadosRanking, RespostaRanking, Temporada } from './api'
+import type { JogadorRanking, Ranking as DadosRanking, RespostaRanking, Temporada } from './api'
 import Cartao from './Cartao'
 import { dataHora, motivoIndisponivel } from './formatar'
 
@@ -42,7 +42,7 @@ function Ranking({ admin }: { admin: boolean }) {
     <Cartao titulo={titulo} extra={extra}>
       {aviso && !dados && <p className="mt-3 text-sm text-zinc-400">{aviso}</p>}
       {!aviso && !dados && <p className="mt-3 text-sm text-zinc-400">Consultando...</p>}
-      {dados && <Quadro ranking={dados} />}
+      {dados && <Quadro ranking={dados} eu={dados.eu} />}
 
       {anteriores.length > 0 && (
         <details className="mt-5 rounded-lg bg-zinc-800/50 p-3">
@@ -60,12 +60,32 @@ function Ranking({ admin }: { admin: boolean }) {
   )
 }
 
-function Quadro({ ranking }: { ranking: DadosRanking }) {
+function Quadro({ ranking, eu }: { ranking: DadosRanking; eu?: string }) {
+  const meu = ranking.jogadores.find((j) => j.nome === eu)
   return (
     <div className="mt-3 space-y-5">
-      <p className="rounded-lg border border-amber-700/50 bg-amber-950/40 px-4 py-3 text-center font-semibold text-amber-200">
-        🪧 Estamos há {ranking.dias_sem_mortes} {ranking.dias_sem_mortes === 1 ? 'dia' : 'dias'} sem mortes
-      </p>
+      {meu ? (
+        <MeuProgresso jogador={meu} posicao={ranking.jogadores.indexOf(meu) + 1} total={ranking.jogadores.length} />
+      ) : (
+        <p className="rounded-lg bg-zinc-800/60 px-4 py-3 text-sm text-zinc-400">
+          Seu progresso aparece aqui quando você entrar no mundo com o mesmo nome do painel (maiúsculas não importam).
+        </p>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <p className="rounded-lg border border-amber-700/50 bg-amber-950/40 px-4 py-3 text-center font-semibold text-amber-200">
+          🪧 Estamos há {ranking.dias_sem_mortes} {ranking.dias_sem_mortes === 1 ? 'dia' : 'dias'} sem mortes
+        </p>
+        <p className="rounded-lg border border-emerald-700/50 bg-emerald-950/30 px-4 py-3 text-center text-sm text-emerald-200">
+          {ranking.destaque_semana ? (
+            <>
+              ⭐ Destaque da semana: <strong>{ranking.destaque_semana.jogadores.join(', ')}</strong> (+{ranking.destaque_semana.niveis} {ranking.destaque_semana.niveis === 1 ? 'nível' : 'níveis'})
+            </>
+          ) : (
+            'Ninguém subiu de nível nos últimos 7 dias. Que tal ser o primeiro?'
+          )}
+        </p>
+      </div>
 
       {ranking.jogadores.length === 0 ? (
         <p className="text-sm text-zinc-400">Ninguém entrou nesta temporada ainda.</p>
@@ -76,27 +96,35 @@ function Quadro({ ranking }: { ranking: DadosRanking }) {
               <tr>
                 <th className="py-2 pr-2 font-normal">#</th>
                 <th className="py-2 pr-2 font-normal">Sobrevivente</th>
+                <th className="py-2 pr-2 text-right font-normal">Pontos</th>
                 <th className="py-2 pr-2 text-right font-normal">Vida atual</th>
                 <th className="py-2 pr-2 text-right font-normal">Maior vida</th>
                 <th className="py-2 pr-2 text-right font-normal">Mortes</th>
-                <th className="py-2 text-right font-normal" title="Soma dos níveis de habilidade, sem Condição Física e Força">Níveis</th>
+                <th className="py-2 text-right font-normal">Conquistas</th>
               </tr>
             </thead>
             <tbody>
               {ranking.jogadores.map((j, i) => (
-                <tr key={j.nome} className="border-t border-zinc-800">
-                  <td className="py-2 pr-2 text-zinc-500 tabular-nums">{i + 1}</td>
+                <tr key={j.nome} className={`border-t border-zinc-800 ${j.nome === eu ? 'bg-violet-950/30' : ''}`}>
+                  <td className="py-2 pr-2 text-zinc-500 tabular-nums">{medalha(i)}</td>
                   <td className="py-2 pr-2">
-                    {j.nome} {!j.vivo && <span title="Morreu e ainda não voltou">🪦</span>}
+                    <span title={`Patente ${j.patente.nivel}: ${j.patente.nome}`}>{j.patente.icone}</span> {j.nome} {!j.vivo && <span title="Morreu e ainda não voltou">🪦</span>}
+                    <span className="block text-xs text-zinc-500">{j.patente.nome}</span>
+                  </td>
+                  <td className="py-2 pr-2 text-right font-semibold tabular-nums" title={j.conta.map((p) => `${p.rotulo}: ${p.pontos > 0 ? '+' : ''}${p.pontos}`).join('\n')}>
+                    {j.pontos}
                   </td>
                   <td className="py-2 pr-2 text-right tabular-nums">{j.vivo ? `${j.horas_vivo}h` : '—'}</td>
                   <td className="py-2 pr-2 text-right tabular-nums">{j.maior_vida}h</td>
                   <td className="py-2 pr-2 text-right tabular-nums">{j.mortes}</td>
-                  <td className="py-2 text-right tabular-nums">{j.soma_niveis}</td>
+                  <td className="py-2 text-right tabular-nums">
+                    {j.total_conquistas}/{j.conquistas.length}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <p className="mt-1 text-xs text-zinc-500">Passe o mouse nos pontos para ver a conta.</p>
         </div>
       )}
 
@@ -125,13 +153,114 @@ function Quadro({ ranking }: { ranking: DadosRanking }) {
           </ul>
         </div>
       )}
+
+      <ComoFunciona ranking={ranking} />
     </div>
+  )
+}
+
+function medalha(i: number): string {
+  return ['🥇', '🥈', '🥉'][i] ?? String(i + 1)
+}
+
+// MeuProgresso: a patente do usuário logado, o que falta para a próxima e as medalhas.
+function MeuProgresso({ jogador, posicao, total }: { jogador: JogadorRanking; posicao: number; total: number }) {
+  const prox = jogador.proxima
+  const meta = prox?.requisitos?.[0]
+  const fracao = meta ? Math.min(1, jogador.pontos / (meta.precisa || 1)) : 1
+  return (
+    <div className="rounded-xl border border-violet-800/60 bg-violet-950/30 p-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="text-4xl" aria-hidden="true">
+          {jogador.patente.icone}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-violet-300">Seu progresso · {posicao}º de {total}</p>
+          <p className="text-lg font-semibold">
+            {jogador.patente.nome} <span className="text-sm font-normal text-zinc-400">· patente {jogador.patente.nivel}</span>
+          </p>
+          <p className="text-sm text-zinc-300">
+            <strong className="tabular-nums">{jogador.pontos}</strong> pontos
+            {jogador.niveis_semana > 0 && <span className="text-emerald-300"> · +{jogador.niveis_semana} {jogador.niveis_semana === 1 ? 'nível' : 'níveis'} nesta semana</span>}
+          </p>
+        </div>
+      </div>
+
+      {prox ? (
+        <div className="mt-4">
+          <div className="flex items-baseline justify-between text-xs text-zinc-400">
+            <span>
+              Próxima: {prox.icone} <strong className="text-zinc-200">{prox.nome}</strong>
+            </span>
+            {meta && <span className="tabular-nums">{Math.min(jogador.pontos, meta.precisa)} / {meta.precisa} pontos</span>}
+          </div>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-800" role="meter" aria-label="Pontos para a próxima patente" aria-valuenow={Math.round(fracao * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.round(fracao * 100)}%` }} />
+          </div>
+          <ul className="mt-3 space-y-1 text-sm">
+            {prox.requisitos?.map((r) => (
+              <li key={r.texto} className={r.feito ? 'text-emerald-300' : 'text-zinc-300'}>
+                {r.feito ? '✅' : '⬜'} {r.texto}
+                {!r.feito && <span className="text-zinc-500"> (falta {r.precisa - r.atual})</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-amber-200">Você chegou à patente máxima. Agora é defender o trono!</p>
+      )}
+
+      <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+        Conquistas ({jogador.total_conquistas}/{jogador.conquistas.length})
+      </h3>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {jogador.conquistas.map((c) => (
+          <li
+            key={c.id}
+            title={c.descricao}
+            className={`rounded-lg px-2 py-1.5 text-xs ${c.obtida ? 'bg-zinc-800 text-zinc-100' : 'bg-zinc-900/60 text-zinc-500 grayscale'}`}
+          >
+            <span aria-hidden="true">{c.icone}</span> {c.nome}
+            {!c.obtida && <span className="block text-[11px] text-zinc-500">{c.descricao}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ComoFunciona({ ranking }: { ranking: DadosRanking }) {
+  return (
+    <details className="rounded-lg bg-zinc-800/50 p-3">
+      <summary className="cursor-pointer text-sm font-medium text-zinc-200">Como funciona a pontuação e as patentes</summary>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <div>
+          <h4 className="mb-1 text-xs font-semibold text-zinc-400 uppercase">Pontos</h4>
+          <ul className="space-y-1 text-sm text-zinc-300">
+            {ranking.regras.map((r) => (
+              <li key={r}>• {r}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4 className="mb-1 text-xs font-semibold text-zinc-400 uppercase">Patentes</h4>
+          <ol className="space-y-1.5 text-sm">
+            {ranking.patentes.map((p) => (
+              <li key={p.nivel}>
+                {p.icone} <strong>{p.nome}</strong>
+                <span className="block text-xs text-zinc-500">{p.requisitos?.length ? p.requisitos.map((r) => r.texto).join(' + ') : 'onde todo mundo começa'}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </details>
   )
 }
 
 function TemporadaAnterior({ temporada }: { temporada: Temporada }) {
   const foto = temporada.foto
-  const campeao = foto?.jogadores.reduce<typeof foto.jogadores[number] | null>((m, j) => (!m || j.maior_vida > m.maior_vida ? j : m), null)
+  const campeao = foto?.jogadores.reduce<typeof foto.jogadores[number] | null>((m, j) => (!m || (j.pontos ?? 0) > (m.pontos ?? 0) ? j : m), null)
   const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
   return (
     <li className="text-sm">
@@ -142,7 +271,7 @@ function TemporadaAnterior({ temporada }: { temporada: Temporada }) {
       </p>
       {campeao && (
         <p className="mt-1 text-zinc-300">
-          🏆 Maior sobrevivência: <strong>{campeao.nome}</strong> ({campeao.maior_vida}h)
+          🏆 Campeão: <strong>{campeao.nome}</strong> ({campeao.pontos ?? 0} pontos, maior vida {campeao.maior_vida}h)
         </p>
       )}
     </li>

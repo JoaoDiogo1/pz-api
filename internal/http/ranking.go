@@ -79,10 +79,22 @@ func (h *Handlers) Ranking(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "não deu para montar o ranking", http.StatusInternalServerError)
 		return
 	}
+	// "eu": o jogador do ranking com o mesmo nome do usuário logado, sem
+	// diferenciar maiúsculas (no painel é "Sly", no jogo pode ser "sly").
+	eu := ""
+	if u, ok := r.Context().Value(chaveUsuario).(*store.Usuario); ok {
+		for _, j := range rk.Jogadores {
+			if strings.EqualFold(j.Nome, u.Username) {
+				eu = j.Nome
+				break
+			}
+		}
+	}
 	responderJSON(w, http.StatusOK, struct {
 		Temporada *temporadaResposta `json:"temporada"`
+		Eu        string             `json:"eu,omitempty"`
 		ranking.Ranking
-	}{temporada, rk})
+	}{temporada, eu, rk})
 }
 
 // ListarTemporadas responde todas as temporadas, a atual primeiro.

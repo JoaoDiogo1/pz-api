@@ -730,6 +730,34 @@ components:
               mortes: {type: integer}
               soma_niveis: {type: integer}
               ultima_vez: {type: string, format: date-time}
+              pontos: {type: integer, example: 143}
+              conta:
+                type: array
+                description: De onde vieram os pontos
+                items:
+                  type: object
+                  properties:
+                    rotulo: {type: string, example: "52h na vida atual"}
+                    pontos: {type: number, example: 52}
+              titulos:
+                type: array
+                items: {type: string, example: "Carpintaria"}
+              patente:
+                $ref: '#/components/schemas/Patente'
+              proxima:
+                $ref: '#/components/schemas/Patente'
+              conquistas:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, example: "um-dia"}
+                    nome: {type: string, example: "Um dia de cada vez"}
+                    icone: {type: string}
+                    descricao: {type: string}
+                    obtida: {type: boolean}
+              total_conquistas: {type: integer}
+              niveis_semana: {type: integer, description: Níveis ganhos nos últimos 7 dias}
         especialistas:
           type: array
           items:
@@ -741,6 +769,23 @@ components:
               jogadores:
                 type: array
                 items: {type: string}
+        patentes:
+          type: array
+          description: Todas as patentes, com o que cada uma exige
+          items:
+            $ref: '#/components/schemas/Patente'
+        regras:
+          type: array
+          description: Como os pontos são contados
+          items: {type: string, example: "+1 por hora da vida atual"}
+        destaque_semana:
+          type: object
+          description: Quem mais ganhou níveis nos últimos 7 dias (ausente se ninguém ganhou)
+          properties:
+            jogadores:
+              type: array
+              items: {type: string}
+            niveis: {type: integer}
         mortes:
           type: array
           items:
@@ -749,11 +794,28 @@ components:
               jogador: {type: string}
               quando: {type: string, format: date-time}
               horas: {type: integer}
+    Patente:
+      type: object
+      properties:
+        nivel: {type: integer, example: 3}
+        nome: {type: string, example: "Batedor"}
+        icone: {type: string}
+        requisitos:
+          type: array
+          description: Só na próxima patente
+          items:
+            type: object
+            properties:
+              texto: {type: string, example: "Uma vida de 72h (3 dias no jogo)"}
+              feito: {type: boolean}
+              atual: {type: integer}
+              precisa: {type: integer}
     RankingResposta:
       allOf:
         - $ref: '#/components/schemas/Ranking'
         - type: object
           properties:
+            eu: {type: string, description: Nome no ranking do usuário logado (sem diferenciar maiúsculas)}
             temporada:
               nullable: true
               allOf:

@@ -166,6 +166,28 @@ export async function buscarMundo(): Promise<InfoMundo> {
 }
 
 // Ranking da temporada (GET /ranking), tirado do PerkLog do jogo.
+export type Requisito = {
+  texto: string
+  feito: boolean
+  atual: number
+  precisa: number
+}
+
+export type Patente = {
+  nivel: number
+  nome: string
+  icone: string
+  requisitos?: Requisito[]
+}
+
+export type Conquista = {
+  id: string
+  nome: string
+  icone: string
+  descricao: string
+  obtida: boolean
+}
+
 export type JogadorRanking = {
   nome: string
   horas_vivo: number
@@ -174,6 +196,14 @@ export type JogadorRanking = {
   mortes: number
   soma_niveis: number
   ultima_vez: string
+  pontos: number
+  conta: { rotulo: string; pontos: number }[]
+  titulos: string[]
+  patente: Patente
+  proxima?: Patente
+  conquistas: Conquista[]
+  total_conquistas: number
+  niveis_semana: number
 }
 
 export type Especialista = {
@@ -195,6 +225,9 @@ export type Ranking = {
   especialistas: Especialista[]
   mortes: Morte[]
   dias_sem_mortes: number
+  destaque_semana?: { jogadores: string[]; niveis: number }
+  patentes: Patente[]
+  regras: string[]
   calculado_em: string
 }
 
@@ -206,7 +239,7 @@ export type Temporada = {
   foto?: Ranking
 }
 
-export type RespostaRanking = Ranking & { temporada: Temporada | null }
+export type RespostaRanking = Ranking & { temporada: Temporada | null; eu?: string }
 
 export async function buscarRanking(): Promise<RespostaRanking> {
   const resposta = await pedir('/ranking')

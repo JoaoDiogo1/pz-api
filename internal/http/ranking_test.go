@@ -18,7 +18,7 @@ type rankingFalso struct{ pedidos []time.Time }
 
 func (f *rankingFalso) Ler(desde time.Time) (ranking.Ranking, error) {
 	f.pedidos = append(f.pedidos, desde)
-	return ranking.Ranking{Jogadores: []ranking.Jogador{{Nome: "Corvo", HorasVivo: 12, Vivo: true}}, Especialistas: []ranking.Especialista{}, Mortes: []ranking.Morte{}}, nil
+	return ranking.Ranking{Jogadores: []ranking.Jogador{{Nome: "Corvo", HorasVivo: 12, Vivo: true}, {Nome: "jogador", Vivo: true}}, Especialistas: []ranking.Especialista{}, Mortes: []ranking.Morte{}}, nil
 }
 
 func abrirStore(t *testing.T) *store.Store {
@@ -78,11 +78,15 @@ func TestRankingETemporadas(t *testing.T) {
 	// Sem temporada: ranking de todo o log.
 	rec := pedirAdmin(t, rotas, "/ranking", jogador)
 	var resp struct {
+		Eu        string                 `json:"eu"`
 		Temporada *struct{ Nome string } `json:"temporada"`
 		Jogadores []ranking.Jogador      `json:"jogadores"`
 	}
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || resp.Temporada != nil || len(resp.Jogadores) != 1 {
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || resp.Temporada != nil || len(resp.Jogadores) != 2 {
 		t.Fatalf("ranking sem temporada: %d %s", rec.Code, rec.Body)
+	}
+	if resp.Eu != "jogador" {
+		t.Errorf("eu = %q, queria o jogador com o nome do usuário logado", resp.Eu)
 	}
 	if !rk.pedidos[0].IsZero() {
 		t.Errorf("sem temporada devia pedir desde zero, pediu %v", rk.pedidos[0])
@@ -125,7 +129,7 @@ func TestRankingETemporadas(t *testing.T) {
 	if lista[0].Nome != "Temporada 2" || lista[0].Fim != nil || lista[0].Foto != nil {
 		t.Errorf("atual = %+v", lista[0])
 	}
-	if lista[1].Fim == nil || lista[1].Foto == nil || len(lista[1].Foto.Jogadores) != 1 || lista[1].Foto.Jogadores[0].Nome != "Corvo" {
+	if lista[1].Fim == nil || lista[1].Foto == nil || len(lista[1].Foto.Jogadores) != 2 || lista[1].Foto.Jogadores[0].Nome != "Corvo" {
 		t.Errorf("encerrada sem foto: %+v", lista[1])
 	}
 	if len(evs.linhas) != 2 || evs.linhas[1] != "admin|temporada" {
