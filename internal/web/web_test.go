@@ -130,3 +130,14 @@ func TestSemBuildAvisa(t *testing.T) {
 func TestRegistrarComArquivosEmbutidos(t *testing.T) {
 	Registrar(http.NewServeMux())
 }
+
+func TestCacheDaPaginaEDosArquivos(t *testing.T) {
+	for _, caminho := range []string{"/", "/docs"} {
+		if c := pedir(t, distFalso, http.MethodGet, caminho).Header().Get("Cache-Control"); c != "no-cache" {
+			t.Errorf("%s: Cache-Control = %q, queria no-cache (senão o navegador mostra o painel antigo)", caminho, c)
+		}
+	}
+	if c := pedir(t, distFalso, http.MethodGet, "/assets/index-abc.js").Header().Get("Cache-Control"); !strings.Contains(c, "immutable") {
+		t.Errorf("/assets: Cache-Control = %q, queria immutable (o nome muda a cada versão)", c)
+	}
+}

@@ -52,10 +52,20 @@ func registrar(mux *http.ServeMux, dist fs.FS) {
 
 	for _, pagina := range paginas {
 		mux.HandleFunc(pagina, func(w http.ResponseWriter, r *http.Request) {
+			// A página aponta para os arquivos da versão atual; se o navegador
+			// guardasse uma cópia, continuaria mostrando o painel antigo depois
+			// de cada atualização. no-cache = sempre confere antes de usar.
+			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFileFS(w, r, dist, "index.html")
 		})
 	}
-	mux.Handle("GET /assets/", http.FileServerFS(dist))
+	// Os arquivos de /assets/ têm o hash do conteúdo no nome: mudou o
+	// conteúdo, muda o nome. Por isso podem ficar guardados por um ano.
+	arquivosVite := http.FileServerFS(dist)
+	mux.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		arquivosVite.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, dist, "favicon.svg")
 	})
