@@ -8,7 +8,12 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/JoaoDiogo1/pz-api/internal/eventos"
 )
+
+// maxEventos: o histórico guarda só os mais recentes (o banco não cresce sem fim).
+const maxEventos = 500
 
 var (
 	ErrUsuarioNaoEncontrado = errors.New("usuário não encontrado")
@@ -68,6 +73,21 @@ func (s *Store) CriarTabelas(ctx context.Context) error {
 	`)
 	if err != nil {
 		return fmt.Errorf("criar tabela sessoes: %w", err)
+	}
+
+	// Histórico de eventos. O horário fica em milissegundos (UTC) para não
+	// depender de como cada driver do SQLite converte datas.
+	_, err = s.db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS eventos (
+			id        INTEGER PRIMARY KEY AUTOINCREMENT,
+			quando_ms INTEGER NOT NULL,
+			quem      TEXT NOT NULL,
+			tipo      TEXT NOT NULL,
+			detalhe   TEXT NOT NULL DEFAULT ''
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("criar tabela eventos: %w", err)
 	}
 
 	return nil
@@ -176,4 +196,42 @@ func (s *Store) RemoverSessao(ctx context.Context, sessaoID string) error {
 	}
 
 	return nil
+}
+
+// InserirEvento grava um evento e apaga os mais antigos que passarem de maxEventos.
+func (s *Store) InserirEvento(ctx context.Context, e eventos.Evento) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO eventos (quando_ms, quem, tipo, detalhe) VALUES (?, ?, ?, ?)`,
+		e.Quando.UnixMilli(), e.Quem, e.Tipo, e.Detalhe)
+	if err != nil {
+		return fmt.Errorf("gravar evento: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx,
+		`DELETE FROM eventos WHERE id NOT IN (SELECT id FROM eventos ORDER BY id DESC LIMIT ?)`, maxEventos)
+	if err != nil {
+		return fmt.Errorf("apagar eventos antigos: %w", err)
+	}
+	return nil
+}
+
+// ListarEventos devolve os eventos mais recentes primeiro.
+func (s *Store) ListarEventos(ctx context.Context, limite int) ([]eventos.Evento, error) {
+	linhas, err := s.db.QueryContext(ctx,
+		`SELECT id, quando_ms, quem, tipo, detalhe FROM eventos ORDER BY id DESC LIMIT ?`, limite)
+	if err != nil {
+		return nil, fmt.Errorf("listar eventos: %w", err)
+	}
+	defer linhas.Close()
+
+	lista := []eventos.Evento{}
+	for linhas.Next() {
+		var e eventos.Evento
+		var ms int64
+		if err := linhas.Scan(&e.ID, &ms, &e.Quem, &e.Tipo, &e.Detalhe); err != nil {
+			return nil, fmt.Errorf("ler evento: %w", err)
+		}
+		e.Quando = time.UnixMilli(ms).UTC()
+		lista = append(lista, e)
+	}
+	return lista, linhas.Err()
 }

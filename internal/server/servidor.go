@@ -41,6 +41,12 @@ type ExecutorRemoto interface {
 	Executar(ctx context.Context, comando string) (string, error)
 }
 
+// Anotador recebe os eventos importantes dos jobs (o histórico do painel).
+// Opcional: sem ele, nada é anotado.
+type Anotador interface {
+	Registrar(quem, tipo, detalhe string)
+}
+
 type Servidor struct {
 	instancia ClienteInstancia
 	remoto    ExecutorRemoto
@@ -50,6 +56,18 @@ type Servidor struct {
 
 	muJogo    sync.Mutex
 	prontoAte time.Time // até quando confiar que o jogo está pronto
+
+	anotador Anotador // opcional
+}
+
+// AnotarEventosEm liga o histórico: jogo pronto, backup confirmado, máquina
+// desligando e falhas passam a ser anotados.
+func (s *Servidor) AnotarEventosEm(a Anotador) { s.anotador = a }
+
+func (s *Servidor) anotar(quem, tipo, detalhe string) {
+	if s.anotador != nil {
+		s.anotador.Registrar(quem, tipo, detalhe)
+	}
 }
 
 func NewServidor(instancia ClienteInstancia, remoto ExecutorRemoto, registro *jobs.Registro) *Servidor {
@@ -176,6 +194,7 @@ func (s *Servidor) executarLigar(id string) {
 	}
 
 	s.atualizarJob(id, jobs.EstadoConcluido, "servidor pronto para jogar")
+	s.anotar("API", "pronto", "servidor pronto para jogar")
 }
 
 func (s *Servidor) esperarInstancia(ctx context.Context, desejado string) error {
@@ -199,6 +218,13 @@ func (s *Servidor) esperarInstancia(ctx context.Context, desejado string) error 
 func (s *Servidor) atualizarJob(id string, estado jobs.Estado, mensagem string) {
 	if err := s.registro.Atualizar(id, estado, mensagem); err != nil {
 		log.Printf("atualizar job %s: %v", id, err)
+	}
+	if estado == jobs.EstadoFalhou {
+		tipo := "job"
+		if job, err := s.registro.Buscar(id); err == nil {
+			tipo = string(job.Tipo)
+		}
+		s.anotar("API", "falha", tipo+" falhou: "+mensagem)
 	}
 }
 

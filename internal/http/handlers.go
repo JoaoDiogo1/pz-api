@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
+	"github.com/JoaoDiogo1/pz-api/internal/diagnostico"
 	"github.com/JoaoDiogo1/pz-api/internal/limite"
+	"github.com/JoaoDiogo1/pz-api/internal/logjogo"
 	"github.com/JoaoDiogo1/pz-api/internal/server"
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
@@ -37,6 +39,13 @@ type Handlers struct {
 	estatisticas  LeitorEstatisticas // opcional: nil quando não há fonte de log
 	limiteLogin   *limite.Limitador  // senhas erradas por IP
 	segredoOrigem string             // cabeçalho secreto do CloudFront; vazio = não confere
+
+	// Painel de admin (admin.go); todos opcionais.
+	saude       LeitorSaude
+	diagnostico diagnostico.Executor
+	logJogo     *logjogo.Leitor
+	eventos     Eventos
+	gasto       LeitorGasto
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

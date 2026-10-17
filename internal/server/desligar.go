@@ -81,6 +81,7 @@ func (s *Servidor) executarDesligar(id string) {
 	}
 
 	s.atualizarJob(id, jobs.EstadoExecutando, "desligando a instância")
+	s.anotar("API", "desligar", "backup confirmado; desligando a máquina")
 	if err := s.instancia.Desligar(ctx); err != nil {
 		falhar(fmt.Sprintf("desligar instância: %v", err))
 		return
@@ -133,6 +134,7 @@ func (s *Servidor) pararJogoComBackup(ctx context.Context, id string) error {
 	}
 
 	s.atualizarJob(id, jobs.EstadoExecutando, "backup confirmado")
+	s.anotar("pz-backup.sh", "backup", fmt.Sprintf("backup confirmado no log (%d no total)", depois))
 
 	return nil
 }

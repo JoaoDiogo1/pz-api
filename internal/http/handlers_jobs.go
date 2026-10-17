@@ -45,6 +45,7 @@ func (h *Handlers) LigarServidor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "erro ao iniciar o job de ligar", http.StatusInternalServerError)
 		return
 	}
+	h.anotar(r, "ligar", "pediu para ligar pelo painel")
 
 	responderJSON(w, http.StatusAccepted, novaRespostaJob(job))
 }
@@ -55,6 +56,7 @@ func (h *Handlers) DesligarServidor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "erro ao iniciar o job de desligar", http.StatusInternalServerError)
 		return
 	}
+	h.anotar(r, "desligar", "pediu para desligar pelo painel")
 
 	responderJSON(w, http.StatusAccepted, novaRespostaJob(job))
 }

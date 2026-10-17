@@ -15,15 +15,20 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/costexplorer"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
 	"github.com/JoaoDiogo1/pz-api/internal/auth"
 	"github.com/JoaoDiogo1/pz-api/internal/aws"
+	"github.com/JoaoDiogo1/pz-api/internal/custos"
 	"github.com/JoaoDiogo1/pz-api/internal/demo"
 	"github.com/JoaoDiogo1/pz-api/internal/estatisticas"
+	"github.com/JoaoDiogo1/pz-api/internal/eventos"
 	pzhttp "github.com/JoaoDiogo1/pz-api/internal/http"
 	"github.com/JoaoDiogo1/pz-api/internal/jobs"
+	"github.com/JoaoDiogo1/pz-api/internal/logjogo"
+	"github.com/JoaoDiogo1/pz-api/internal/maquina"
 	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
 	"github.com/JoaoDiogo1/pz-api/internal/origem"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
@@ -95,12 +100,17 @@ func run() error {
 
 	usuarios := auth.NewGerenciadorUsuarios(s)
 
+	// Histórico de eventos: os jobs, o vigia e o painel anotam nele.
+	registroEventos := eventos.New(s)
+	servidor.AnotarEventosEm(registroEventos)
+	registroEventos.Registrar("sistema", eventos.TipoAPI, "API iniciou (a máquina ligou)")
+
 	coletor, opcoes, err := configurarPresenca(ctx, remotoDemo)
 	if err != nil {
 		return err
 	}
 
-	if err := configurarOciosidade(ctx, servidor, coletor); err != nil {
+	if err := configurarOciosidade(ctx, servidor, coletor, registroEventos); err != nil {
 		return err
 	}
 
@@ -125,6 +135,12 @@ func run() error {
 		return err
 	}
 	opcoes = append(opcoes, opcoesEstatisticas...)
+
+	opcoesAdmin, err := configurarAdmin(ctx, modoDemo, remoto, registroEventos)
+	if err != nil {
+		return err
+	}
+	opcoes = append(opcoes, opcoesAdmin...)
 
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
 
@@ -259,7 +275,7 @@ func lerJogadoresDemo() []string {
 // vazio por PZ_DESLIGAR_OCIOSO (padrão 30m; "0" desativa), o vigia dispara o
 // mesmo desligar do botão, com backup. Sem presença, não liga: sem saber quem
 // está online, ele não decide nada.
-func configurarOciosidade(ctx context.Context, servidor *server.Servidor, coletor *presenca.Coletor) error {
+func configurarOciosidade(ctx context.Context, servidor *server.Servidor, coletor *presenca.Coletor, anotador *eventos.Registro) error {
 	limite, err := lerLimiteOcioso()
 	if err != nil {
 		return err
@@ -275,6 +291,7 @@ func configurarOciosidade(ctx context.Context, servidor *server.Servidor, coleto
 	}
 
 	vigia := ociosidade.New(coletor, servidor, limite)
+	vigia.AnotarEventosEm(anotador)
 	go vigia.Rodar(ctx, intervaloOciosidade)
 	log.Printf("desligamento por ociosidade ativado: pronto e vazio por %s, conferido a cada %s", limite, intervaloOciosidade)
 	return nil
@@ -349,6 +366,67 @@ func configurarEstatisticas(ctx context.Context, modoDemo bool) ([]pzhttp.Opcao,
 
 	log.Printf("estatísticas ativadas: lendo %s (fuso %s) a cada %s", caminho, fuso, intervaloEstatisticas)
 	return []pzhttp.Opcao{pzhttp.ComEstatisticas(servico)}, nil
+}
+
+// configurarAdmin liga as peças do painel de admin: saúde da máquina (do
+// /proc), diagnóstico (comandos fixos pelo SSM), log do jogo ao vivo
+// (PZ_LOG_CONSOLE), histórico de eventos e gasto do mês (Cost Explorer, com
+// PZ_LIMITE_MENSAL_USD só para exibir; PZ_GASTO=false desliga).
+func configurarAdmin(ctx context.Context, modoDemo bool, remoto server.ExecutorRemoto, registro *eventos.Registro) ([]pzhttp.Opcao, error) {
+	opcoes := []pzhttp.Opcao{pzhttp.ComSaude(maquina.New()), pzhttp.ComEventos(registro)}
+
+	if modoDemo {
+		opcoes = append(opcoes, pzhttp.ComDiagnostico(demo.Diagnostico{}))
+	} else {
+		opcoes = append(opcoes, pzhttp.ComDiagnostico(remoto))
+	}
+
+	caminhoLog := os.Getenv("PZ_LOG_CONSOLE")
+	if caminhoLog == "" && modoDemo {
+		var err error
+		if caminhoLog, err = demo.NewLogConsole(ctx, 3*time.Second); err != nil {
+			return nil, fmt.Errorf("criar o log de demonstração: %w", err)
+		}
+	}
+	if caminhoLog != "" {
+		opcoes = append(opcoes, pzhttp.ComLogJogo(logjogo.New(caminhoLog)))
+		log.Printf("log do jogo ao vivo: lendo %s", caminhoLog)
+	} else {
+		log.Println("log do jogo ao vivo desativado (PZ_LOG_CONSOLE vazia)")
+	}
+
+	limite := 10.0
+	if v := os.Getenv("PZ_LIMITE_MENSAL_USD"); v != "" {
+		n, err := strconv.ParseFloat(v, 64)
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("PZ_LIMITE_MENSAL_USD inválida (%q): use um número maior que zero", v)
+		}
+		limite = n
+	}
+	cache := os.Getenv("PZ_GASTO_CACHE")
+	if cache == "" {
+		cache = "gasto.json"
+	}
+	switch {
+	case os.Getenv("PZ_GASTO") == "false":
+		log.Println("gasto do mês desativado (PZ_GASTO=false)")
+	case modoDemo:
+		opcoes = append(opcoes, pzhttp.ComGasto(custos.New(custos.Demonstracao{}, "", limite)))
+	default:
+		// A API do Cost Explorer só existe em us-east-1.
+		opcoesCfg := []func(*config.LoadOptions) error{config.WithRegion("us-east-1")}
+		if perfil := os.Getenv("AWS_PROFILE"); perfil != "" {
+			opcoesCfg = append(opcoesCfg, config.WithSharedConfigProfile(perfil))
+		}
+		cfg, err := config.LoadDefaultConfig(ctx, opcoesCfg...)
+		if err != nil {
+			return nil, fmt.Errorf("erro ao carregar configuração da AWS para o Cost Explorer: %w", err)
+		}
+		cliente := custos.NewCostExplorer(costexplorer.NewFromConfig(cfg))
+		opcoes = append(opcoes, pzhttp.ComGasto(custos.New(cliente, cache, limite)))
+		log.Printf("gasto do mês ativado: Cost Explorer no máximo 1x por dia (guardado em %s)", cache)
+	}
+	return opcoes, nil
 }
 
 // lerSegredoOrigem lê PZ_SEGREDO_ORIGEM: o valor do cabeçalho secreto que o

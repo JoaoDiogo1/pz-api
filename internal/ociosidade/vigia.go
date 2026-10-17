@@ -41,6 +41,17 @@ type Vigia struct {
 
 	mu         sync.Mutex
 	vazioDesde time.Time // zero = não está contando
+
+	anotador interface {
+		Registrar(quem, tipo, detalhe string)
+	} // opcional: o histórico
+}
+
+// AnotarEventosEm liga o histórico: cada desligamento por ociosidade é anotado.
+func (v *Vigia) AnotarEventosEm(a interface {
+	Registrar(quem, tipo, detalhe string)
+}) {
+	v.anotador = a
 }
 
 // New cria o vigia. limite é quanto tempo pronto e vazio até desligar.
@@ -73,6 +84,9 @@ func (v *Vigia) Verificar(ctx context.Context) bool {
 		return false
 	}
 	log.Printf("ociosidade: servidor pronto e vazio há %s, desligando com backup (job %s)", v.limite, job.ID)
+	if v.anotador != nil {
+		v.anotador.Registrar("vigia", "desligar", "servidor pronto e vazio há "+v.limite.String())
+	}
 	v.vazioDesde = time.Time{}
 	return true
 }

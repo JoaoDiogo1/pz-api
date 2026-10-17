@@ -22,6 +22,13 @@ func (h *Handlers) Rotas() http.Handler {
 	mux.HandleFunc("POST /servidor/desligar", h.RequerAdmin(h.DesligarServidor))
 	mux.HandleFunc("GET /jobs/{id}", h.RequerAdmin(h.ConsultarJob))
 
+	mux.HandleFunc("GET /admin/saude", h.RequerAdmin(h.SaudeDaMaquina))
+	mux.HandleFunc("GET /admin/diagnostico", h.RequerAdmin(h.ListarDiagnosticos))
+	mux.HandleFunc("GET /admin/diagnostico/{id}", h.RequerAdmin(h.RodarDiagnostico))
+	mux.HandleFunc("GET /admin/log-jogo", h.RequerAdmin(h.LogDoJogo))
+	mux.HandleFunc("GET /admin/eventos", h.RequerAdmin(h.ListarEventos))
+	mux.HandleFunc("GET /admin/gasto", h.RequerAdmin(h.GastoDoMes))
+
 	web.Registrar(mux)
 
 	return origem.Exigir(h.segredoOrigem, mux)

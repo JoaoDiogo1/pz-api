@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: pz-api
-  version: 0.7.0
+  version: 0.8.0
   description: |
     API que liga, desliga e acompanha um servidor de Project Zomboid na AWS.
 
@@ -19,6 +19,8 @@ tags:
     description: Estado, ligar e desligar o servidor do jogo
   - name: jogadores
     description: Quem está online e tempo jogado
+  - name: admin
+    description: Painel do admin (saúde, diagnóstico, log, eventos e gasto)
 
 paths:
   /login:
@@ -244,6 +246,183 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
+  /admin/saude:
+    get:
+      operationId: saudeDaMaquina
+      tags: [admin]
+      summary: CPU, memória, disco e consumo do jogo (só admin)
+      description: Lido do /proc da própria máquina, sem rodar comando.
+      responses:
+        '200':
+          description: Foto da máquina agora
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saude'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/diagnostico:
+    get:
+      operationId: listarDiagnosticos
+      tags: [admin]
+      summary: Lista fixa de comandos de diagnóstico (só admin)
+      description: Não existe campo para digitar comando; o painel escolhe um id desta lista.
+      responses:
+        '200':
+          description: Os comandos, na ordem do painel
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ComandoDiagnostico'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/diagnostico/{id}:
+    get:
+      operationId: rodarDiagnostico
+      tags: [admin]
+      summary: Roda um comando da lista e devolve a saída mascarada (só admin)
+      description: |
+        Só leitura. IPs de fora, IDs da AWS e números longos saem mascarados.
+        Se o comando falhar, a saída parcial vem junto com o campo erro.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [servico, jogo, api, pronto, backup, portas, firewall, recursos]
+      responses:
+        '200':
+          description: Saída do comando
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoDiagnostico'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          description: Id fora da lista
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: comando de diagnóstico desconhecido
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/log-jogo:
+    get:
+      operationId: logDoJogo
+      tags: [admin]
+      summary: Linhas novas do log do console do jogo (só admin)
+      description: |
+        O painel pergunta a cada poucos segundos "o que tem depois da posição N?".
+        Sem desde (ou desde negativo), devolve o final do arquivo.
+      parameters:
+        - name: desde
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Trecho novo do log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrechoLog'
+        '400':
+          description: desde não é número
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/eventos:
+    get:
+      operationId: listarEventos
+      tags: [admin]
+      summary: Histórico de eventos, do mais recente ao mais antigo (só admin)
+      parameters:
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Evento'
+        '400':
+          description: limite fora de 1 a 200
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/gasto:
+    get:
+      operationId: gastoDoMes
+      tags: [admin]
+      summary: Gasto da conta AWS no mês e previsão (só admin)
+      description: |
+        Vem do Cost Explorer, que cobra por chamada: a resposta fica guardada e
+        só é consultada de novo depois de 24 horas.
+      responses:
+        '200':
+          description: Gasto do mês
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Gasto'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '502':
+          description: O Cost Explorer recusou ou não respondeu
+          content:
+            text/plain:
+              schema:
+                type: string
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
 components:
   securitySchemes:
     cookieSessao:
@@ -387,6 +566,72 @@ components:
           type: integer
         atualizado:
           type: boolean
+
+    Saude:
+      type: object
+      properties:
+        cpu_percent: {type: number, example: 38.5}
+        nucleos: {type: integer, example: 4}
+        mem_total: {type: integer, format: int64, description: bytes}
+        mem_usada: {type: integer, format: int64}
+        swap_total: {type: integer, format: int64}
+        swap_usada: {type: integer, format: int64}
+        disco_total: {type: integer, format: int64}
+        disco_usado: {type: integer, format: int64}
+        ligada_ha_segundos: {type: integer, format: int64}
+        jogo:
+          nullable: true
+          type: object
+          properties:
+            pid: {type: integer}
+            mem_usada: {type: integer, format: int64, description: memória residente (RSS) em bytes}
+            heap_max: {type: integer, format: int64, description: o -Xmx em bytes; 0 se não achou}
+
+    ComandoDiagnostico:
+      type: object
+      properties:
+        id: {type: string, example: firewall}
+        nome: {type: string, example: Firewall}
+        descricao: {type: string, example: regras do ufw}
+        exibido: {type: string, example: ufw status numbered}
+
+    ResultadoDiagnostico:
+      allOf:
+        - $ref: '#/components/schemas/ComandoDiagnostico'
+        - type: object
+          properties:
+            saida: {type: string}
+            erro: {type: string}
+            executado_em: {type: string, format: date-time}
+
+    TrechoLog:
+      type: object
+      properties:
+        linhas:
+          type: array
+          items: {type: string}
+        proximo: {type: integer, format: int64, description: posição para o próximo pedido}
+        reiniciado: {type: boolean, description: o arquivo encolheu (log novo)}
+
+    Evento:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        quando: {type: string, format: date-time}
+        quem: {type: string, example: vigia}
+        tipo: {type: string, enum: [ligar, desligar, pronto, backup, falha, api]}
+        detalhe: {type: string, example: servidor pronto e vazio há 30m0s}
+
+    Gasto:
+      type: object
+      properties:
+        mes: {type: string, example: '2026-10'}
+        valor: {type: number, example: 3.42}
+        previsao: {type: number, nullable: true, example: 4.15}
+        moeda: {type: string, example: USD}
+        limite: {type: number, example: 10}
+        consultado_em: {type: string, format: date-time}
+        aviso: {type: string}
 
 security:
   - cookieSessao: []

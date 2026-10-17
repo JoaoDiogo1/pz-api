@@ -12,6 +12,7 @@ num arquivo temporário fora do repositório.
 | LigarDesligarSomenteOServidorDoJogo | `ec2:StartInstances`, `ec2:StopInstances` | só a instância do jogo |
 | EnviarComandoSomenteAoServidorDoJogo | `ssm:SendCommand` | só a instância do jogo **e** só o documento `AWS-RunShellScript` |
 | AcompanharComandosEAgenteSSM | `ssm:GetCommandInvocation`, `ssm:DescribeInstanceInformation` | `*` (a AWS não aceita restrição) |
+| ConsultarGastoDaConta | `ce:GetCostAndUsage`, `ce:GetCostForecast` | `*` (a AWS não aceita restrição). Painel de admin, "Gasto do mês": cada chamada custa US$ 0,01, e a API chama no máximo 2 vezes por dia |
 
 ## Como aplicar
 

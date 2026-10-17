@@ -208,3 +208,21 @@ func TestRodarParaComOContext(t *testing.T) {
 		t.Fatal("Rodar não parou depois de cancelar o context")
 	}
 }
+
+type anotadorFalso struct{ linhas []string }
+
+func (a *anotadorFalso) Registrar(quem, tipo, detalhe string) {
+	a.linhas = append(a.linhas, quem+"|"+tipo+"|"+detalhe)
+}
+
+func TestDesligarPorOciosidadeEAnotado(t *testing.T) {
+	v, r, _, _ := montar()
+	a := &anotadorFalso{}
+	v.AnotarEventosEm(a)
+	v.Verificar(context.Background())
+	andar(v, r, limite)
+
+	if len(a.linhas) != 1 || a.linhas[0] != "vigia|desligar|servidor pronto e vazio há "+limite.String() {
+		t.Errorf("anotações = %q", a.linhas)
+	}
+}
