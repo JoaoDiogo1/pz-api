@@ -105,6 +105,20 @@ func (s *Store) CriarTabelas(ctx context.Context) error {
 		return fmt.Errorf("criar tabela temporadas: %w", err)
 	}
 
+	// Medalhas de honra: dadas à mão pelo admin ("Defendeu a base contra 40 NPCs").
+	_, err = s.db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS honras (
+			id        INTEGER PRIMARY KEY AUTOINCREMENT,
+			jogador   TEXT NOT NULL,
+			motivo    TEXT NOT NULL,
+			por       TEXT NOT NULL,
+			quando_ms INTEGER NOT NULL
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("criar tabela honras: %w", err)
+	}
+
 	return nil
 }
 
@@ -316,6 +330,52 @@ func (s *Store) consultarTemporadas(ctx context.Context, resto string) ([]Tempor
 		}
 		t.Foto = foto.String
 		lista = append(lista, t)
+	}
+	return lista, linhas.Err()
+}
+
+// Honra é uma medalha de honra dada pelo admin.
+type Honra struct {
+	ID      int64
+	Jogador string
+	Motivo  string
+	Por     string // username de quem deu
+	Quando  time.Time
+}
+
+// InserirHonra guarda uma medalha de honra.
+func (s *Store) InserirHonra(ctx context.Context, h Honra) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO honras (jogador, motivo, por, quando_ms) VALUES (?, ?, ?, ?)`,
+		h.Jogador, h.Motivo, h.Por, h.Quando.UnixMilli())
+	if err != nil {
+		return fmt.Errorf("inserir honra: %w", err)
+	}
+	return nil
+}
+
+// ListarHonras devolve as honras dadas a partir de desde (zero = todas), da
+// mais antiga para a mais recente.
+func (s *Store) ListarHonras(ctx context.Context, desde time.Time) ([]Honra, error) {
+	var minimo int64
+	if !desde.IsZero() {
+		minimo = desde.UnixMilli()
+	}
+	linhas, err := s.db.QueryContext(ctx,
+		`SELECT id, jogador, motivo, por, quando_ms FROM honras WHERE quando_ms >= ? ORDER BY quando_ms, id`, minimo)
+	if err != nil {
+		return nil, fmt.Errorf("listar honras: %w", err)
+	}
+	defer linhas.Close()
+	lista := []Honra{}
+	for linhas.Next() {
+		var h Honra
+		var quando int64
+		if err := linhas.Scan(&h.ID, &h.Jogador, &h.Motivo, &h.Por, &quando); err != nil {
+			return nil, fmt.Errorf("ler honra: %w", err)
+		}
+		h.Quando = time.UnixMilli(quando).UTC()
+		lista = append(lista, h)
 	}
 	return lista, linhas.Err()
 }

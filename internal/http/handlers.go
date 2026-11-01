@@ -53,6 +53,7 @@ type Handlers struct {
 	// Ranking e temporadas (ranking.go); opcionais.
 	ranking    LeitorRanking
 	temporadas Temporadas
+	honras     Honras
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

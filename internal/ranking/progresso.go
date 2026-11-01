@@ -47,6 +47,8 @@ type Conquista struct {
 	Icone     string `json:"icone"`
 	Descricao string `json:"descricao"`
 	Obtida    bool   `json:"obtida"`
+	Pontos    int    `json:"pontos,omitempty"` // só as especiais dão pontos
+	Raridade  int    `json:"raridade"`         // % dos jogadores que têm
 }
 
 // patente: pontos mínimos e um desafio extra. Quem tem os pontos mas não o
@@ -88,6 +90,26 @@ func calcularPontos(j *Jogador) {
 	somar(fmt.Sprintf("%d níveis de habilidade", j.SomaNiveis), float64(j.SomaNiveis)*pontosPorNivel)
 	somar(fmt.Sprintf("%d título(s) de especialista", len(j.Titulos)), float64(len(j.Titulos))*pontosPorEspecialidade)
 	somar(fmt.Sprintf("%d morte(s)", j.Mortes), float64(j.Mortes)*pontosPorMorte)
+
+	medalhas, pontosMedalhas := 0, 0.0
+	for _, t := range j.Trilhas {
+		if t.Nivel > 0 {
+			medalhas++
+			pontosMedalhas += pontosNivel[t.Nivel]
+		}
+	}
+	somar(fmt.Sprintf("%d medalha(s) de trilha", medalhas), pontosMedalhas)
+	especiais, pontosEspeciais := 0, 0.0
+	for _, c := range j.Especiais {
+		if c.Obtida && c.Pontos > 0 {
+			especiais++
+			pontosEspeciais += float64(c.Pontos)
+		}
+	}
+	somar(fmt.Sprintf("%d medalha(s) especial(is)", especiais), pontosEspeciais)
+	somar(fmt.Sprintf("%d cidade(s) visitada(s)", len(j.Cidades)), float64(len(j.Cidades))*pontosPorCidade)
+	somar(fmt.Sprintf("%d desafio(s) da semana", j.DesafiosCumpridos), float64(j.DesafiosCumpridos)*pontosPorDesafio)
+	somar(fmt.Sprintf("%d medalha(s) de honra", len(j.Honras)), float64(len(j.Honras))*pontosPorHonra)
 	if soma < 0 {
 		soma = 0
 	}
@@ -203,6 +225,12 @@ func regrasDePontos() []string {
 		n(pontosPorNivel) + " por nível de habilidade (sem Condição Física e Força)",
 		fmt.Sprintf("%s por título de especialista (o melhor do grupo, nível %d ou mais)", n(pontosPorEspecialidade), nivelMinimoEspecialista),
 		n(pontosPorMorte) + " por morte",
+		fmt.Sprintf("Medalhas de trilha: %s bronze, %s prata, %s ouro, %s diamante (só a mais alta de cada trilha)",
+			n(pontosNivel[1]), n(pontosNivel[2]), n(pontosNivel[3]), n(pontosNivel[4])),
+		n(pontosEspecial) + " por medalha especial (as engraçadas não valem pontos)",
+		n(pontosPorCidade) + " por cidade visitada",
+		n(pontosPorDesafio) + " por desafio da semana cumprido",
+		n(pontosPorHonra) + " por medalha de honra (dada pelo admin)",
 		"O total nunca fica abaixo de zero",
 	}
 }

@@ -153,7 +153,7 @@ func TestLeitorJuntaArquivosEUsaCache(t *testing.T) {
 	l := NewLeitor(pasta, utc)
 	agora := time.Date(2026, 10, 17, 17, 0, 0, 0, utc)
 	l.agora = func() time.Time { return agora }
-	r, err := l.Ler(time.Time{})
+	r, err := l.Ler(time.Time{}, Extras{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,17 +162,17 @@ func TestLeitorJuntaArquivosEUsaCache(t *testing.T) {
 	}
 
 	escrever("2026-10-17_17-00_PerkLog.txt", "[17-10-26 17:00:00.000] [1][Novo][1,1,0][Login][Hours Survived: 0].")
-	if r, _ = l.Ler(time.Time{}); len(r.Jogadores) != 3 {
+	if r, _ = l.Ler(time.Time{}, Extras{}); len(r.Jogadores) != 3 {
 		t.Errorf("dentro do minuto devia vir do cache: %d jogadores", len(r.Jogadores))
 	}
 	agora = agora.Add(validade + time.Second)
-	if r, _ = l.Ler(time.Time{}); len(r.Jogadores) != 4 {
+	if r, _ = l.Ler(time.Time{}, Extras{}); len(r.Jogadores) != 4 {
 		t.Errorf("depois do minuto devia reler: %d jogadores", len(r.Jogadores))
 	}
 }
 
 func TestLeitorSemPastaDaErro(t *testing.T) {
-	if _, err := NewLeitor(filepath.Join(t.TempDir(), "nao-existe"), utc).Ler(time.Time{}); err == nil {
+	if _, err := NewLeitor(filepath.Join(t.TempDir(), "nao-existe"), utc).Ler(time.Time{}, Extras{}); err == nil {
 		t.Error("esperava erro sem a pasta de logs")
 	}
 }

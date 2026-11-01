@@ -18,6 +18,7 @@ const (
 	TipoBackup    = "backup"
 	TipoFalha     = "falha"
 	TipoTemporada = "temporada"
+	TipoHonra     = "honra"
 	TipoAPI       = "api"
 )
 

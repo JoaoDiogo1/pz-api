@@ -13,11 +13,15 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/store"
 )
 
-// rankingFalso devolve um jogador por chamada e anota o "desde" pedido.
-type rankingFalso struct{ pedidos []time.Time }
+// rankingFalso devolve dois jogadores e anota o "desde" e os extras pedidos.
+type rankingFalso struct {
+	pedidos []time.Time
+	extras  []ranking.Extras
+}
 
-func (f *rankingFalso) Ler(desde time.Time) (ranking.Ranking, error) {
+func (f *rankingFalso) Ler(desde time.Time, extras ranking.Extras) (ranking.Ranking, error) {
 	f.pedidos = append(f.pedidos, desde)
+	f.extras = append(f.extras, extras)
 	return ranking.Ranking{Jogadores: []ranking.Jogador{{Nome: "Corvo", HorasVivo: 12, Vivo: true}, {Nome: "jogador", Vivo: true}}, Especialistas: []ranking.Especialista{}, Mortes: []ranking.Morte{}}, nil
 }
 
@@ -134,5 +138,56 @@ func TestRankingETemporadas(t *testing.T) {
 	}
 	if len(evs.linhas) != 2 || evs.linhas[1] != "admin|temporada" {
 		t.Errorf("eventos = %+v", evs.linhas)
+	}
+}
+
+func TestHonraEPodios(t *testing.T) {
+	h, usuarios := montarHandlersDeTeste(t)
+	rk := &rankingFalso{}
+	s := abrirStore(t)
+	evs := &eventosFalsos{}
+	ComRanking(rk, s)(h)
+	ComEventos(evs)(h)
+	rotas := h.Rotas()
+	jogador := criarSessao(t, usuarios, "jogador", false)
+	admin := criarSessao(t, usuarios, "admin", true)
+
+	if rec := postar(t, rotas, "/servidor/honra", `{"jogador":"Corvo","motivo":"x"}`, jogador); rec.Code != http.StatusForbidden {
+		t.Errorf("jogador dando honra: %d, esperava 403", rec.Code)
+	}
+	for _, corpo := range []string{`{"jogador":"","motivo":"x"}`, `{"jogador":"Corvo","motivo":"  "}`, `{"jogador":"Corvo","motivo":"` + strings.Repeat("x", 121) + `"}`, `{"jogador":"` + strings.Repeat("x", 41) + `","motivo":"x"}`, `nada`} {
+		if rec := postar(t, rotas, "/servidor/honra", corpo, admin); rec.Code != http.StatusBadRequest {
+			t.Errorf("corpo %s: %d, esperava 400", corpo, rec.Code)
+		}
+	}
+	if rec := postar(t, rotas, "/servidor/honra", `{"jogador":" Corvo ","motivo":" Defendeu a base contra 40 NPCs "}`, admin); rec.Code != http.StatusCreated {
+		t.Fatalf("dar honra: %d %s", rec.Code, rec.Body)
+	}
+	if len(evs.linhas) != 1 || evs.linhas[0] != "admin|honra" {
+		t.Errorf("eventos = %+v", evs.linhas)
+	}
+
+	// A honra chega ao ranking, e a temporada encerrada vira pódio.
+	if rec := postar(t, rotas, "/servidor/temporada", `{"nome":"T1","inicio":"2026-01-01"}`, admin); rec.Code != http.StatusCreated {
+		t.Fatalf("abrir T1: %d", rec.Code)
+	}
+	if rec := postar(t, rotas, "/servidor/temporada", `{"nome":"T2"}`, admin); rec.Code != http.StatusCreated {
+		t.Fatalf("abrir T2: %d", rec.Code)
+	}
+	if rec := pedirAdmin(t, rotas, "/ranking", jogador); rec.Code != http.StatusOK {
+		t.Fatalf("ranking: %d", rec.Code)
+	}
+	e := rk.extras[len(rk.extras)-1]
+	if len(e.Podios) != 1 || e.Podios[0].Temporada != "T1" || strings.Join(e.Podios[0].Jogadores, ",") != "Corvo,jogador" {
+		t.Errorf("pódios = %+v", e.Podios)
+	}
+	// A T2 começou agora, depois da honra: ela não entra nos extras da T2.
+	if len(e.Honras) != 0 {
+		t.Errorf("honras da T2 = %+v", e.Honras)
+	}
+	// Na foto da T1 a honra entrou (foi dada depois de 01/01).
+	foto := rk.extras[len(rk.extras)-2]
+	if len(foto.Honras) != 1 || foto.Honras[0].Jogador != "Corvo" || foto.Honras[0].Motivo != "Defendeu a base contra 40 NPCs" || foto.Honras[0].Por != "admin" {
+		t.Errorf("honras na foto da T1 = %+v", foto.Honras)
 	}
 }

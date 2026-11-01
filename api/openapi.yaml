@@ -211,6 +211,36 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
+  /servidor/honra:
+    post:
+      operationId: novaHonra
+      tags: [servidor]
+      summary: Dá uma medalha de honra a um jogador (só admin)
+      description: Vale +50 pontos no ranking e aparece na linha do tempo. Fica em /servidor/ porque é o caminho em que o CloudFront deixa passar POST para a API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jogador, motivo]
+              properties:
+                jogador: {type: string, maxLength: 40, example: "Corvo"}
+                motivo: {type: string, maxLength: 120, example: "Defendeu a base contra 40 NPCs"}
+      responses:
+        '201':
+          description: Medalha dada
+        '400':
+          description: Jogador ou motivo inválidos
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
   /jobs/{id}:
     get:
       operationId: consultarJob
@@ -326,8 +356,11 @@ paths:
       tags: [painel]
       summary: Ranking da temporada atual, tirado do PerkLog (qualquer usuário logado)
       description: |
-        Horas sobrevividas, mortes, especialistas por habilidade e o mural dos
-        mortos. Sem temporada aberta, usa todo o log. Steam ID e posição não saem.
+        Horas sobrevividas, mortes, especialistas por habilidade, mural dos
+        mortos, medalhas (trilhas, especiais e de honra), desafio da semana,
+        recordes, linha do tempo e Hall da fama. Usa o PerkLog e o log de
+        entradas e saídas. Sem temporada aberta, usa todo o log. A Steam ID
+        não sai; a posição sai só como nome de cidade.
       responses:
         '200':
           description: Ranking com a temporada (ou null)
@@ -756,8 +789,71 @@ components:
                     icone: {type: string}
                     descricao: {type: string}
                     obtida: {type: boolean}
+                    raridade: {type: integer, description: "% dos jogadores que têm"}
               total_conquistas: {type: integer}
               niveis_semana: {type: integer, description: Níveis ganhos nos últimos 7 dias}
+              trilhas:
+                type: array
+                description: Medalhas em níveis (bronze, prata, ouro, diamante)
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, example: "atirador"}
+                    nome: {type: string, example: "Atirador"}
+                    icone: {type: string}
+                    descricao: {type: string, example: "Pontaria + Recarga"}
+                    unidade: {type: string, example: "níveis"}
+                    valor: {type: integer, example: 9}
+                    metas: {type: array, items: {type: integer}, example: [4, 8, 12, 18]}
+                    nivel: {type: integer, description: "0 = nenhuma, 1 = bronze ... 4 = diamante"}
+                    nome_nivel: {type: string, example: "Prata"}
+                    raridade: {type: integer, description: "% dos jogadores com este nível ou mais"}
+              especiais:
+                type: array
+                description: Medalhas que se ganham uma vez (mesmo formato das conquistas, com pontos)
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, example: "maratonista"}
+                    nome: {type: string}
+                    icone: {type: string}
+                    descricao: {type: string}
+                    obtida: {type: boolean}
+                    pontos: {type: integer, example: 20}
+                    raridade: {type: integer}
+              honras:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jogador: {type: string}
+                    motivo: {type: string, example: "Defendeu a base contra 40 NPCs"}
+                    por: {type: string}
+                    quando: {type: string, format: date-time}
+              cidades: {type: array, items: {type: string}, example: ["Rosewood", "Muldraugh"]}
+              horas_online: {type: number, example: 12.5}
+              maior_sessao_min: {type: integer}
+              dias_seguidos: {type: integer}
+              vidas:
+                type: array
+                description: Histórico de vidas, a atual primeiro (até 10)
+                items:
+                  type: object
+                  properties:
+                    numero: {type: integer}
+                    inicio: {type: string, format: date-time}
+                    fim: {type: string, format: date-time}
+                    horas: {type: integer}
+                    cidade_inicio: {type: string}
+                    cidade_morte: {type: string}
+                    viva: {type: boolean}
+              desafio:
+                type: object
+                properties:
+                  atual: {type: integer}
+                  meta: {type: integer}
+                  feito: {type: boolean}
+              desafios_cumpridos: {type: integer}
         especialistas:
           type: array
           items:
@@ -794,6 +890,46 @@ components:
               jogador: {type: string}
               quando: {type: string, format: date-time}
               horas: {type: integer}
+              cidade: {type: string}
+        desafio:
+          type: object
+          description: Desafio da semana (troca toda segunda à 0h, horário de Brasília)
+          properties:
+            icone: {type: string}
+            titulo: {type: string, example: "Treino de tiro"}
+            descricao: {type: string}
+            meta: {type: integer}
+            unidade: {type: string}
+            inicio: {type: string, format: date-time}
+            fim: {type: string, format: date-time}
+            pontos: {type: integer, example: 40}
+        recordes:
+          type: array
+          items:
+            type: object
+            properties:
+              icone: {type: string}
+              titulo: {type: string, example: "Maior vida"}
+              jogadores: {type: array, items: {type: string}}
+              valor: {type: string, example: "168h"}
+        linha_do_tempo:
+          type: array
+          description: Os 25 acontecimentos mais recentes
+          items:
+            type: object
+            properties:
+              quando: {type: string, format: date-time}
+              icone: {type: string}
+              texto: {type: string, example: "Ana chegou a Louisville pela primeira vez"}
+        hall_da_fama:
+          type: array
+          items:
+            type: object
+            properties:
+              temporada: {type: string}
+              fim: {type: string, format: date-time}
+              jogadores: {type: array, items: {type: string}, description: 1º, 2º e 3º}
+        tem_presenca: {type: boolean, description: Há log de entradas e saídas (medalhas de tempo online)}
     Patente:
       type: object
       properties:

@@ -14,6 +14,7 @@ const visual: Record<Evento['tipo'], { cor: string; nome: string }> = {
   backup: { cor: 'bg-sky-400', nome: 'Backup' },
   falha: { cor: 'bg-red-500', nome: 'Falha' },
   temporada: { cor: 'bg-amber-400', nome: 'Temporada' },
+  honra: { cor: 'bg-yellow-300', nome: 'Honra' },
   api: { cor: 'bg-amber-400', nome: 'Sistema' },
 }
 

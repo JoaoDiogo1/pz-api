@@ -186,6 +186,69 @@ export type Conquista = {
   icone: string
   descricao: string
   obtida: boolean
+  pontos?: number // só as especiais dão pontos
+  raridade?: number // % dos jogadores que têm
+}
+
+// Medalha em níveis: 1 bronze, 2 prata, 3 ouro, 4 diamante (0 = nenhuma).
+export type Trilha = {
+  id: string
+  nome: string
+  icone: string
+  descricao: string
+  unidade: string
+  valor: number
+  metas: number[]
+  nivel: number
+  nome_nivel?: string
+  raridade: number
+}
+
+export type Honra = {
+  jogador: string
+  motivo: string
+  por: string
+  quando: string
+}
+
+export type Vida = {
+  numero: number
+  inicio: string
+  fim?: string
+  horas: number
+  cidade_inicio?: string
+  cidade_morte?: string
+  viva: boolean
+}
+
+export type Desafio = {
+  icone: string
+  titulo: string
+  descricao: string
+  meta: number
+  unidade: string
+  inicio: string
+  fim: string
+  pontos: number
+}
+
+export type Recorde = {
+  icone: string
+  titulo: string
+  jogadores: string[]
+  valor: string
+}
+
+export type Acontecimento = {
+  quando: string
+  icone: string
+  texto: string
+}
+
+export type Podio = {
+  temporada: string
+  fim: string
+  jogadores: string[]
 }
 
 export type JogadorRanking = {
@@ -204,6 +267,17 @@ export type JogadorRanking = {
   conquistas: Conquista[]
   total_conquistas: number
   niveis_semana: number
+  // Campos novos: podem faltar nas fotos de temporadas antigas.
+  trilhas?: Trilha[]
+  especiais?: Conquista[]
+  honras?: Honra[]
+  cidades?: string[]
+  horas_online?: number
+  maior_sessao_min?: number
+  dias_seguidos?: number
+  vidas?: Vida[]
+  desafio?: { atual: number; meta: number; feito: boolean }
+  desafios_cumpridos?: number
 }
 
 export type Especialista = {
@@ -217,6 +291,7 @@ export type Morte = {
   jogador: string
   quando: string
   horas: number
+  cidade?: string
 }
 
 export type Ranking = {
@@ -228,6 +303,11 @@ export type Ranking = {
   destaque_semana?: { jogadores: string[]; niveis: number }
   patentes: Patente[]
   regras: string[]
+  desafio?: Desafio
+  recordes?: Recorde[]
+  linha_do_tempo?: Acontecimento[]
+  hall_da_fama?: Podio[]
+  tem_presenca?: boolean
   calculado_em: string
 }
 
@@ -257,6 +337,15 @@ export async function novaTemporada(nome: string, inicio: string): Promise<void>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nome, inicio }),
+  })
+}
+
+// Só admin: dá uma medalha de honra (+50 pontos) a um jogador.
+export async function novaHonra(jogador: string, motivo: string): Promise<void> {
+  await pedir('/servidor/honra', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jogador, motivo }),
   })
 }
 
@@ -322,7 +411,7 @@ export type Evento = {
   id: number
   quando: string
   quem: string
-  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'temporada' | 'api'
+  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'temporada' | 'honra' | 'api'
   detalhe: string
 }
 
