@@ -294,6 +294,32 @@ func TestFundoDaPaginaEmbutido(t *testing.T) {
 	}
 }
 
+func TestFundosDoHorario(t *testing.T) {
+	p, _ := montar(t, "stopped")
+	for _, clima := range climas {
+		for ext, tipo := range map[string]string{"gif": "image/gif", "png": "image/png"} {
+			caminho := "/porteiro/fundos/hora-" + clima + "." + ext
+			rec := pedirPagina(p, caminho)
+			if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != tipo || rec.Body.Len() < 500 {
+				t.Errorf("%s: status %d, tipo %q, %d bytes", caminho, rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+			}
+		}
+	}
+	// Só as cenas do horário; nada de passear pela pasta embutida.
+	for _, caminho := range []string{"/porteiro/fundos/cidade.gif", "/porteiro/fundos/hora-lua.gif", "/porteiro/fundos/hora-noite.svg", "/porteiro/fundos/..%2Fporteiro.go"} {
+		rec := pedirPagina(p, caminho)
+		if rec.Code == http.StatusOK && strings.HasPrefix(rec.Header().Get("Content-Type"), "image/") {
+			t.Errorf("%s devia ser recusado, veio %d %q", caminho, rec.Code, rec.Header().Get("Content-Type"))
+		}
+	}
+	corpo := pedirPagina(p, "/").Body.String()
+	for _, trecho := range []string{`data-clima`, `html[data-clima="noite"] .cena`, `/porteiro/fundos/hora-noite.gif`, `/porteiro/fundos/hora-neve.png`} {
+		if !strings.Contains(corpo, trecho) {
+			t.Errorf("a página não tem %q", trecho)
+		}
+	}
+}
+
 func TestNewRecusaHashInvalido(t *testing.T) {
 	if _, err := New(&instanciaFalsa{}, []byte(senhaCerta)); err == nil {
 		t.Error("New aceitou a senha em texto puro no lugar do hash")

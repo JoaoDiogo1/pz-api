@@ -11,6 +11,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -22,9 +23,14 @@ import (
 
 // fundos: a cena da cidade em pixel art (animada e parada), embutida no
 // binário, porque com a máquina desligada não existe outro lugar para buscá-la.
+// cidade.* é a clássica (reserva, sem JavaScript); hora-*.* são as do horário
+// do dia, escolhidas pelo navegador (horário de quem abre a página).
 //
-//go:embed fundos/cidade.gif fundos/cidade.png
+//go:embed fundos/cidade.gif fundos/cidade.png fundos/hora-*.gif fundos/hora-*.png
 var fundos embed.FS
+
+// arquivoDeHora: só os nomes das cenas do horário, nada além disso.
+var arquivoDeHora = regexp.MustCompile(`^hora-(neve|amanhecer|chuva|calor|sol|tempestade|noite)\.(gif|png)$`)
 
 // limiteCorpo: o formulário só tem a senha; mais que isso é recusado.
 const limiteCorpo = 1 << 10
@@ -91,6 +97,7 @@ func (p *Porteiro) Rotas() http.Handler {
 	mux.HandleFunc("POST /porteiro/ligar", p.ligar)
 	mux.HandleFunc("GET /porteiro/fundo.gif", servirFundo("fundos/cidade.gif", "image/gif"))
 	mux.HandleFunc("GET /porteiro/fundo.png", servirFundo("fundos/cidade.png", "image/png"))
+	mux.HandleFunc("GET /porteiro/fundos/{arquivo}", servirFundoDaHora)
 	mux.HandleFunc("GET /", p.pagina)
 	return origem.Exigir(p.segredo, mux)
 }
@@ -103,6 +110,12 @@ type tela struct {
 	Formulario bool
 	Atualizar  int // segundos para recarregar sozinha; 0 = não recarrega
 }
+
+// climas: as cenas do horário, na ordem do dia (a escolha fica no navegador).
+var climas = []string{"neve", "amanhecer", "chuva", "calor", "sol", "tempestade", "noite"}
+
+// Climas deixa o modelo HTML montar uma regra de CSS por cena.
+func (tela) Climas() []string { return climas }
 
 // telaDoEstado traduz o estado da AWS na tela certa.
 func telaDoEstado(estado string) tela {
@@ -203,6 +216,17 @@ func servirFundo(nome, tipo string) http.HandlerFunc {
 	}
 }
 
+// servirFundoDaHora entrega uma das cenas do horário (hora-noite.gif...).
+func servirFundoDaHora(w http.ResponseWriter, r *http.Request) {
+	arquivo := r.PathValue("arquivo")
+	m := arquivoDeHora.FindStringSubmatch(arquivo)
+	if m == nil {
+		http.NotFound(w, r)
+		return
+	}
+	servirFundo("fundos/"+arquivo, "image/"+m[2])(w, r)
+}
+
 func (p *Porteiro) mostrar(w http.ResponseWriter, status int, t tela) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // o CloudFront nunca guarda esta página
@@ -219,12 +243,24 @@ var modelo = template.Must(template.New("porteiro").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Atualizar}}<meta http-equiv="refresh" content="{{.Atualizar}}">{{end}}
 <title>pz-api · {{.Titulo}}</title>
+<script>
+  // Cena do horário (o mesmo quadro do painel, em frontend/src/Fundo.tsx).
+  // Sem JavaScript, fica a cena clássica.
+  (function () {
+    var h = new Date().getHours();
+    var c = h < 5 ? "neve" : h < 9 ? "amanhecer" : h < 12 ? "chuva" : h < 15 ? "calor" : h < 17 ? "sol" : h < 19 ? "tempestade" : "noite";
+    document.documentElement.setAttribute("data-clima", c);
+  })();
+</script>
 <style>
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; background-color: #09090b; color: #f4f4f5; font-family: system-ui, sans-serif; }
   /* A cena em pixel art no topo, desbotando para o escuro (versão parada para quem reduz animações). */
   .cena { position: fixed; inset: 0 0 auto 0; aspect-ratio: 16 / 9; min-height: 420px; max-height: 100vh; background: #09090b url(/porteiro/fundo.gif) center top / cover no-repeat; image-rendering: pixelated; z-index: -2; }
   .cena::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(9,9,11,0.1), rgba(9,9,11,0.45) 60%, #09090b); }
   @media (prefers-reduced-motion: reduce) { .cena { background-image: url(/porteiro/fundo.png); } }
+{{range .Climas}}  html[data-clima="{{.}}"] .cena { background-image: url(/porteiro/fundos/hora-{{.}}.gif); }
+  @media (prefers-reduced-motion: reduce) { html[data-clima="{{.}}"] .cena { background-image: url(/porteiro/fundos/hora-{{.}}.png); } }
+{{end}}
   main { box-sizing: border-box; width: min(360px, calc(100% - 32px)); margin: max(28vh, 160px) 0 48px; background: rgba(24,24,27,0.88); border: 1px solid #27272a; border-radius: 12px; padding: 24px; backdrop-filter: blur(4px); }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 20px; }
   .icone { width: 32px; height: 32px; border-radius: 8px; background: #7c3aed; }
