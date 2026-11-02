@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ErroAPI, buscarJogadores } from './api'
 import type { FotoJogadores } from './api'
 import { motivoIndisponivel } from './formatar'
+import NomeJogador from './NomeJogador'
 
 const INTERVALO_JOGADORES = 15000
 
@@ -51,8 +52,8 @@ function Jogadores() {
         <ul className="mt-3 flex flex-wrap gap-2">
           {nomes.map((nome) => (
             <li key={nome} className="flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-1.5 text-sm">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-              {nome}
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+              <NomeJogador nome={nome} />
             </li>
           ))}
         </ul>

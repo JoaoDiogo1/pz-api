@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 /* Fundos em pixel art: arte original de 320x180 ampliada sem suavização.
-   A caixa tem a proporção da cena (16:9), com uma altura mínima no celular
-   (aí a cena é cortada dos lados, mantendo o centro). */
+   A caixa ocupa a largura toda da janela; a altura segue a proporção da cena
+   (16:9), com mínimo de 420px no celular e no máximo a altura da tela. Em
+   telas largas a cena é cortada em cima e embaixo, nunca sobra faixa preta. */
 .fundo,
 .fundo-tamanho {
-  aspect-ratio: 16 / 9;
-  min-height: 420px;
-  max-height: 100vh;
+  width: 100%;
+  height: clamp(420px, 56.25vw, 100vh);
 }
 
 .fundo {
@@ -33,5 +33,64 @@
 
   .fundo-mata {
     background-image: url("./assets/fundos/mata.png");
+  }
+}
+
+/* Nome do jogador: cor e efeito (condecorações ou escolha do admin). */
+.nome-cor-branco { color: #f4f4f5; }
+.nome-cor-verde { color: #4ade80; }
+.nome-cor-azul { color: #60a5fa; }
+.nome-cor-ciano { color: #22d3ee; }
+.nome-cor-roxo { color: #c084fc; }
+.nome-cor-rosa { color: #f472b6; }
+.nome-cor-amarelo { color: #fbbf24; }
+.nome-cor-laranja { color: #fb923c; }
+.nome-cor-vermelho { color: #ef4444; }
+.nome-cor-cinza { color: #a8a29e; }
+
+.nome-efeito-brilho {
+  text-shadow: 0 0 10px currentColor;
+}
+
+.nome-efeito-dourado,
+.nome-efeito-sangue,
+.nome-efeito-arco-iris {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nome-efeito-dourado {
+  background-image: linear-gradient(90deg, #fde68a, #f59e0b, #fde68a);
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.35));
+}
+
+.nome-efeito-sangue {
+  background-image: linear-gradient(90deg, #fecaca, #dc2626, #7f1d1d);
+  filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.45));
+}
+
+.nome-efeito-arco-iris {
+  background-image: linear-gradient(90deg, #f87171, #fbbf24, #4ade80, #60a5fa, #c084fc, #f87171);
+  background-size: 200% 100%;
+  animation: nome-arco-iris 6s linear infinite;
+}
+
+.nome-efeito-pulsando {
+  animation: nome-pulsando 1.8s ease-in-out infinite;
+}
+
+@keyframes nome-arco-iris {
+  to { background-position: 200% 0; }
+}
+
+@keyframes nome-pulsando {
+  50% { opacity: 0.6; text-shadow: 0 0 12px currentColor; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nome-efeito-arco-iris,
+  .nome-efeito-pulsando {
+    animation: none;
   }
 }

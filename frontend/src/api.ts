@@ -188,6 +188,8 @@ export type Conquista = {
   obtida: boolean
   pontos?: number // só as especiais dão pontos
   raridade?: number // % dos jogadores que têm
+  admin?: boolean // dada pelo admin
+  vezes?: number // especial dada mais de uma vez
 }
 
 // Medalha em níveis: 1 bronze, 2 prata, 3 ouro, 4 diamante (0 = nenhuma).
@@ -202,13 +204,58 @@ export type Trilha = {
   nivel: number
   nome_nivel?: string
   raridade: number
+  admin?: boolean
 }
 
-export type Honra = {
-  jogador: string
-  motivo: string
+// Raridade das condecorações dadas pelo admin.
+export type RaridadeCondecoracao = 'comum' | 'rara' | 'epica' | 'lendaria' | 'zoeira' | 'sombria' | 'lendaria-sombria' | 'sombria-zoeira'
+
+// Condecoração heroica ou sombria na vitrine do jogador.
+export type Condecoracao = {
+  id: number
+  medalha: string
+  nome: string
+  icone: string
+  raridade: RaridadeCondecoracao
+  lado: 'heroico' | 'sombrio'
+  pontos: number
+  motivo?: string
   por: string
   quando: string
+  descricao: string
+}
+
+// Como o nome aparece no painel (automático ou personalizado pelo admin).
+export type Aparencia = {
+  cor?: string
+  efeito?: string
+  emojis: string[]
+  titulo?: string
+  raridade?: RaridadeCondecoracao
+  personalizada?: boolean
+}
+
+export type Caminho = {
+  heroico: number
+  sombrio: number
+  posicao: number // 0 = todo herói, 100 = todo sombrio
+  titulo?: string
+}
+
+export type GrupoCatalogo = 'conquista' | 'trilha' | 'especial' | 'heroico' | 'sombrio'
+
+// Uma medalha do catálogo (o admin pode dar qualquer uma).
+export type ItemCatalogo = {
+  id: string
+  grupo: GrupoCatalogo
+  nome: string
+  icone: string
+  descricao: string
+  raridade?: RaridadeCondecoracao
+  lado?: 'heroico' | 'sombrio'
+  pontos: number
+  niveis?: boolean
+  motivo?: boolean
 }
 
 export type Vida = {
@@ -243,12 +290,14 @@ export type Acontecimento = {
   quando: string
   icone: string
   texto: string
+  jogador?: string
 }
 
 export type Podio = {
   temporada: string
   fim: string
   jogadores: string[]
+  lendarios?: { jogador: string; nome: string; icone: string; motivo?: string }[]
 }
 
 export type JogadorRanking = {
@@ -270,7 +319,9 @@ export type JogadorRanking = {
   // Campos novos: podem faltar nas fotos de temporadas antigas.
   trilhas?: Trilha[]
   especiais?: Conquista[]
-  honras?: Honra[]
+  condecoracoes?: Condecoracao[]
+  aparencia?: Aparencia
+  caminho?: Caminho
   cidades?: string[]
   horas_online?: number
   maior_sessao_min?: number
@@ -307,6 +358,8 @@ export type Ranking = {
   recordes?: Recorde[]
   linha_do_tempo?: Acontecimento[]
   hall_da_fama?: Podio[]
+  destaques?: Acontecimento[]
+  catalogo?: ItemCatalogo[]
   tem_presenca?: boolean
   calculado_em: string
 }
@@ -340,13 +393,62 @@ export async function novaTemporada(nome: string, inicio: string): Promise<void>
   })
 }
 
-// Só admin: dá uma medalha de honra (+50 pontos) a um jogador.
-export async function novaHonra(jogador: string, motivo: string): Promise<void> {
-  await pedir('/servidor/honra', {
+function postarJSON(caminho: string, corpo: unknown) {
+  return pedir(caminho, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jogador, motivo }),
+    body: JSON.stringify(corpo),
   })
+}
+
+// Só admin: dá qualquer medalha do catálogo (nível só para trilhas).
+export async function condecorar(jogador: string, medalha: string, nivel: number, motivo: string): Promise<void> {
+  await postarJSON('/servidor/condecorar', { jogador, medalha, nivel, motivo })
+}
+
+// Só admin: tira uma medalha dada por engano.
+export async function retirarCondecoracao(id: number): Promise<void> {
+  await postarJSON('/servidor/condecorar/retirar', { id })
+}
+
+export type Visual = { cor?: string; efeito?: string; emojis?: string[]; titulo?: string }
+
+// Só admin: personaliza o nome (campo vazio = automático).
+export async function salvarVisual(jogador: string, visual: Visual): Promise<void> {
+  await postarJSON('/servidor/visual', { jogador, ...visual })
+}
+
+// Só admin: volta o nome ao automático.
+export async function limparVisual(jogador: string): Promise<void> {
+  await postarJSON('/servidor/visual/limpar', { jogador })
+}
+
+export type Concedida = {
+  id: number
+  jogador: string
+  medalha: string
+  nivel?: number
+  motivo?: string
+  por: string
+  quando: string
+  nome: string
+  icone: string
+  grupo: GrupoCatalogo
+  raridade?: RaridadeCondecoracao
+}
+
+export type ListaCondecoracoes = {
+  concedidas: Concedida[]
+  visuais: (Visual & { jogador: string; por: string; quando: string })[]
+  cores: string[]
+  efeitos: string[]
+  emojis: string[]
+}
+
+// Só admin: medalhas dadas nesta temporada e nomes personalizados.
+export async function listarCondecoracoes(): Promise<ListaCondecoracoes> {
+  const resposta = await pedir('/admin/condecoracoes')
+  return (await resposta.json()) as ListaCondecoracoes
 }
 
 // ---- Painel do admin (rotas /admin/*) ----
@@ -411,7 +513,7 @@ export type Evento = {
   id: number
   quando: string
   quem: string
-  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'temporada' | 'honra' | 'api'
+  tipo: 'ligar' | 'desligar' | 'pronto' | 'backup' | 'falha' | 'temporada' | 'honra' | 'condecoracao' | 'visual' | 'api'
   detalhe: string
 }
 
