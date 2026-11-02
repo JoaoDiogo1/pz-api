@@ -211,27 +211,125 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
-  /servidor/honra:
+  /servidor/condecorar:
     post:
-      operationId: novaHonra
+      operationId: condecorar
       tags: [servidor]
-      summary: Dá uma medalha de honra a um jogador (só admin)
-      description: Vale +50 pontos no ranking e aparece na linha do tempo. Fica em /servidor/ porque é o caminho em que o CloudFront deixa passar POST para a API.
+      summary: Dá qualquer medalha do catálogo a um jogador (só admin)
+      description: |
+        Heroicas e sombrias vão para a vitrine e dão pontos pela raridade
+        (comum 15, rara 30, sombria 40, épica 60, lendária 150, zoeira 0).
+        Trilhas sobem para o nível escolhido; conquistas e especiais ficam
+        obtidas. Pode repetir. Lendárias pedem motivo. Fica em /servidor/
+        porque é o caminho em que o CloudFront deixa passar POST para a API.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [jogador, motivo]
+              required: [jogador, medalha]
               properties:
                 jogador: {type: string, maxLength: 40, example: "Corvo"}
-                motivo: {type: string, maxLength: 120, example: "Defendeu a base contra 40 NPCs"}
+                medalha: {type: string, example: "heroico:heroi", description: id do catálogo (campo catalogo do GET /ranking)}
+                nivel: {type: integer, minimum: 0, maximum: 4, description: "Só trilhas: 1 bronze ... 4 diamante"}
+                motivo: {type: string, maxLength: 120, example: "Salvou a Bia de uma horda"}
       responses:
         '201':
-          description: Medalha dada
+          description: Medalha dada (com o id)
         '400':
-          description: Jogador ou motivo inválidos
+          description: Jogador, medalha, nível ou motivo inválidos
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /servidor/condecorar/retirar:
+    post:
+      operationId: retirarCondecoracao
+      tags: [servidor]
+      summary: Tira uma medalha dada por engano (só admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: integer, format: int64}
+      responses:
+        '200':
+          description: Medalha retirada
+        '400':
+          description: Sem id
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          description: A medalha não existe (já foi retirada)
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /servidor/visual:
+    post:
+      operationId: salvarVisual
+      tags: [servidor]
+      summary: Personaliza o nome de um jogador no painel (só admin)
+      description: Campo vazio = automático (segue as condecorações). Tudo vazio volta ao automático.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jogador]
+              properties:
+                jogador: {type: string, maxLength: 40}
+                cor: {type: string, enum: ["", branco, verde, azul, ciano, roxo, rosa, amarelo, laranja, vermelho, cinza]}
+                efeito: {type: string, enum: ["", nenhum, brilho, dourado, sangue, arco-iris, pulsando]}
+                emojis: {type: array, maxItems: 3, items: {type: string}, description: Da lista do GET /admin/condecoracoes}
+                titulo: {type: string, maxLength: 30, example: "O Açougueiro de Muldraugh"}
+      responses:
+        '200':
+          description: Visual salvo
+        '400':
+          description: Cor, efeito, emoji ou título inválidos
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /servidor/visual/limpar:
+    post:
+      operationId: limparVisual
+      tags: [servidor]
+      summary: Volta o nome do jogador ao automático (só admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jogador]
+              properties:
+                jogador: {type: string, maxLength: 40}
+      responses:
+        '200':
+          description: Visual automático
+        '400':
+          description: Jogador inválido
         '401':
           $ref: '#/components/responses/NaoAutenticado'
         '403':
@@ -357,8 +455,9 @@ paths:
       summary: Ranking da temporada atual, tirado do PerkLog (qualquer usuário logado)
       description: |
         Horas sobrevividas, mortes, especialistas por habilidade, mural dos
-        mortos, medalhas (trilhas, especiais e de honra), desafio da semana,
-        recordes, linha do tempo e Hall da fama. Usa o PerkLog e o log de
+        mortos, medalhas (trilhas, especiais e condecorações do admin), visual
+        dos nomes, caminho herói/sombrio, desafio da semana, recordes, linha do
+        tempo, destaques, catálogo de medalhas e Hall da fama. Usa o PerkLog e o log de
         entradas e saídas. Sem temporada aberta, usa todo o log. A Steam ID
         não sai; a posição sai só como nome de cidade.
       responses:
@@ -520,6 +619,57 @@ paths:
           $ref: '#/components/responses/NaoAutenticado'
         '403':
           $ref: '#/components/responses/AcessoNegado'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /admin/condecoracoes:
+    get:
+      operationId: listarCondecoracoes
+      tags: [admin]
+      summary: Medalhas dadas na temporada atual e nomes personalizados (só admin)
+      responses:
+        '200':
+          description: Medalhas (a mais recente primeiro), visuais e as opções permitidas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  concedidas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        jogador: {type: string}
+                        medalha: {type: string}
+                        nivel: {type: integer}
+                        motivo: {type: string}
+                        por: {type: string}
+                        quando: {type: string, format: date-time}
+                        nome: {type: string}
+                        icone: {type: string}
+                        grupo: {type: string}
+                        raridade: {type: string}
+                  visuais:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Visual'
+                        - type: object
+                          properties:
+                            jogador: {type: string}
+                            por: {type: string}
+                            quando: {type: string, format: date-time}
+                  cores: {type: array, items: {type: string}}
+                  efeitos: {type: array, items: {type: string}}
+                  emojis: {type: array, items: {type: string}}
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
         '503':
           $ref: '#/components/responses/Indisponivel'
 
@@ -790,6 +940,7 @@ components:
                     descricao: {type: string}
                     obtida: {type: boolean}
                     raridade: {type: integer, description: "% dos jogadores que têm"}
+                    admin: {type: boolean, description: Dada pelo admin}
               total_conquistas: {type: integer}
               niveis_semana: {type: integer, description: Níveis ganhos nos últimos 7 dias}
               trilhas:
@@ -808,6 +959,7 @@ components:
                     nivel: {type: integer, description: "0 = nenhuma, 1 = bronze ... 4 = diamante"}
                     nome_nivel: {type: string, example: "Prata"}
                     raridade: {type: integer, description: "% dos jogadores com este nível ou mais"}
+                    admin: {type: boolean, description: Nível dado pelo admin}
               especiais:
                 type: array
                 description: Medalhas que se ganham uma vez (mesmo formato das conquistas, com pontos)
@@ -821,15 +973,42 @@ components:
                     obtida: {type: boolean}
                     pontos: {type: integer, example: 20}
                     raridade: {type: integer}
-              honras:
+                    admin: {type: boolean, description: Dada pelo admin}
+                    vezes: {type: integer, description: Quantas vezes o admin deu}
+              condecoracoes:
                 type: array
+                description: Heroicas e sombrias dadas pelo admin, a mais recente primeiro
                 items:
                   type: object
                   properties:
-                    jogador: {type: string}
-                    motivo: {type: string, example: "Defendeu a base contra 40 NPCs"}
+                    id: {type: integer, format: int64}
+                    medalha: {type: string, example: "heroico:heroi"}
+                    nome: {type: string}
+                    icone: {type: string}
+                    raridade: {type: string, enum: [comum, rara, epica, lendaria, zoeira, sombria, lendaria-sombria, sombria-zoeira]}
+                    lado: {type: string, enum: [heroico, sombrio]}
+                    pontos: {type: integer}
+                    motivo: {type: string}
                     por: {type: string}
                     quando: {type: string, format: date-time}
+                    descricao: {type: string}
+              aparencia:
+                type: object
+                description: Como o nome aparece no painel
+                properties:
+                  cor: {type: string}
+                  efeito: {type: string}
+                  emojis: {type: array, items: {type: string}}
+                  titulo: {type: string}
+                  raridade: {type: string}
+                  personalizada: {type: boolean}
+              caminho:
+                type: object
+                properties:
+                  heroico: {type: integer}
+                  sombrio: {type: integer}
+                  posicao: {type: integer, description: "0 = todo herói, 100 = todo sombrio"}
+                  titulo: {type: string, example: "Anti-herói"}
               cidades: {type: array, items: {type: string}, example: ["Rosewood", "Muldraugh"]}
               horas_online: {type: number, example: 12.5}
               maior_sessao_min: {type: integer}
@@ -914,13 +1093,30 @@ components:
               valor: {type: string, example: "168h"}
         linha_do_tempo:
           type: array
-          description: Os 25 acontecimentos mais recentes
+          description: Os 50 acontecimentos mais recentes
+          items:
+            $ref: '#/components/schemas/Acontecimento'
+        destaques:
+          type: array
+          description: Condecorações épicas e lendárias das últimas 24 h (até 3)
+          items:
+            $ref: '#/components/schemas/Acontecimento'
+        catalogo:
+          type: array
+          description: Todas as medalhas que o admin pode dar
           items:
             type: object
             properties:
-              quando: {type: string, format: date-time}
+              id: {type: string, example: "heroico:heroi"}
+              grupo: {type: string, enum: [conquista, trilha, especial, heroico, sombrio]}
+              nome: {type: string}
               icone: {type: string}
-              texto: {type: string, example: "Ana chegou a Louisville pela primeira vez"}
+              descricao: {type: string}
+              raridade: {type: string}
+              lado: {type: string}
+              pontos: {type: integer}
+              niveis: {type: boolean, description: Trilha (o admin escolhe o nível)}
+              motivo: {type: boolean, description: Motivo obrigatório}
         hall_da_fama:
           type: array
           items:
@@ -929,7 +1125,31 @@ components:
               temporada: {type: string}
               fim: {type: string, format: date-time}
               jogadores: {type: array, items: {type: string}, description: 1º, 2º e 3º}
+              lendarios:
+                type: array
+                description: Condecorações lendárias da temporada
+                items:
+                  type: object
+                  properties:
+                    jogador: {type: string}
+                    nome: {type: string}
+                    icone: {type: string}
+                    motivo: {type: string}
         tem_presenca: {type: boolean, description: Há log de entradas e saídas (medalhas de tempo online)}
+    Acontecimento:
+      type: object
+      properties:
+        quando: {type: string, format: date-time}
+        icone: {type: string}
+        texto: {type: string, example: "Ana chegou a Louisville pela primeira vez"}
+        jogador: {type: string}
+    Visual:
+      type: object
+      properties:
+        cor: {type: string}
+        efeito: {type: string}
+        emojis: {type: array, items: {type: string}}
+        titulo: {type: string}
     Patente:
       type: object
       properties:

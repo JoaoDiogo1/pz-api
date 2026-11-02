@@ -9,9 +9,10 @@ import (
 
 // Acontecimento é uma linha da linha do tempo do servidor.
 type Acontecimento struct {
-	Quando time.Time `json:"quando"`
-	Icone  string    `json:"icone"`
-	Texto  string    `json:"texto"`
+	Quando  time.Time `json:"quando"`
+	Icone   string    `json:"icone"`
+	Texto   string    `json:"texto"`
+	Jogador string    `json:"jogador,omitempty"` // para o painel pintar o nome
 }
 
 // Recorde é um recorde da temporada ("Maior vida: Ana, 168h").

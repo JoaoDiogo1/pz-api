@@ -22,7 +22,8 @@ type Trilha struct {
 	Metas     []int  `json:"metas"` // bronze, prata, ouro, diamante
 	Nivel     int    `json:"nivel"` // 0 = nenhuma, 1 = bronze ... 4 = diamante
 	NomeNivel string `json:"nome_nivel,omitempty"`
-	Raridade  int    `json:"raridade"` // % dos jogadores com este nível ou mais (0 sem nível)
+	Raridade  int    `json:"raridade"`        // % dos jogadores com este nível ou mais (0 sem nível)
+	Admin     bool   `json:"admin,omitempty"` // nível dado pelo admin (acima do que o log mostra)
 }
 
 type definicaoTrilha struct {
@@ -85,9 +86,8 @@ const (
 	nivelPauPraTodaObra   = 5
 	pontosPorCidade       = 15.0
 	pontosPorDesafio      = 40.0
-	pontosPorHonra        = 50.0
 	maxVidasNaFicha       = 10
-	maxAcontecimentos     = 25
+	maxAcontecimentos     = 50
 	nivelParaLinhaDoTempo = 5
 )
 
@@ -169,26 +169,37 @@ func calcularRaridades(jogadores []*Jogador) {
 	}
 }
 
-// Honra é uma medalha dada à mão pelo admin ("Defendeu a base contra 40 NPCs").
-type Honra struct {
-	Jogador string    `json:"jogador"`
-	Motivo  string    `json:"motivo"`
-	Por     string    `json:"por"`
-	Quando  time.Time `json:"quando"`
-}
-
 // Podio é o resultado final de uma temporada encerrada (Hall da fama).
 type Podio struct {
-	Temporada string    `json:"temporada"`
-	Fim       time.Time `json:"fim"`
-	Jogadores []string  `json:"jogadores"` // 1º, 2º e 3º (pode ter menos)
+	Temporada string     `json:"temporada"`
+	Fim       time.Time  `json:"fim"`
+	Jogadores []string   `json:"jogadores"`           // 1º, 2º e 3º (pode ter menos)
+	Lendarios []Lendario `json:"lendarios,omitempty"` // quem ganhou uma condecoração lendária
 }
 
-// Extras são dados que não vêm do log: as medalhas de honra e os pódios
-// das temporadas encerradas (ficam no banco da API).
+// Lendario é uma condecoração lendária guardada no Hall da fama.
+type Lendario struct {
+	Jogador string `json:"jogador"`
+	Nome    string `json:"nome"`
+	Icone   string `json:"icone"`
+	Motivo  string `json:"motivo,omitempty"`
+}
+
+// Visual é como o admin quer que o nome do jogador apareça. Campo vazio =
+// automático (segue as condecorações).
+type Visual struct {
+	Cor    string   `json:"cor,omitempty"`
+	Efeito string   `json:"efeito,omitempty"`
+	Emojis []string `json:"emojis,omitempty"`
+	Titulo string   `json:"titulo,omitempty"`
+}
+
+// Extras são dados que não vêm do log: as medalhas dadas pelo admin, o
+// visual de cada nome e os pódios das temporadas encerradas (banco da API).
 type Extras struct {
-	Honras []Honra
-	Podios []Podio
+	Concedidas []Concedida
+	Visuais    map[string]Visual // chave: nome em minúsculas
+	Podios     []Podio
 }
 
 func contem(lista []string, s string) bool {

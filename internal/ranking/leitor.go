@@ -41,7 +41,7 @@ func NewLeitor(pasta string, fuso *time.Location) *Leitor {
 }
 
 // Ler devolve o ranking das linhas a partir de desde (zero = todas), com os
-// extras do banco (honras e pódios).
+// extras do banco (medalhas do admin, visuais e pódios).
 func (l *Leitor) Ler(desde time.Time, extras Extras) (Ranking, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

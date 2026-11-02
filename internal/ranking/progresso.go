@@ -49,6 +49,8 @@ type Conquista struct {
 	Obtida    bool   `json:"obtida"`
 	Pontos    int    `json:"pontos,omitempty"` // só as especiais dão pontos
 	Raridade  int    `json:"raridade"`         // % dos jogadores que têm
+	Admin     bool   `json:"admin,omitempty"`  // concedida pelo admin (o jogo ainda não tinha registrado)
+	Vezes     int    `json:"vezes,omitempty"`  // especial dada mais de uma vez pelo admin
 }
 
 // patente: pontos mínimos e um desafio extra. Quem tem os pontos mas não o
@@ -102,14 +104,19 @@ func calcularPontos(j *Jogador) {
 	especiais, pontosEspeciais := 0, 0.0
 	for _, c := range j.Especiais {
 		if c.Obtida && c.Pontos > 0 {
-			especiais++
-			pontosEspeciais += float64(c.Pontos)
+			vezes := max(c.Vezes, 1)
+			especiais += vezes
+			pontosEspeciais += float64(c.Pontos * vezes)
 		}
 	}
 	somar(fmt.Sprintf("%d medalha(s) especial(is)", especiais), pontosEspeciais)
 	somar(fmt.Sprintf("%d cidade(s) visitada(s)", len(j.Cidades)), float64(len(j.Cidades))*pontosPorCidade)
 	somar(fmt.Sprintf("%d desafio(s) da semana", j.DesafiosCumpridos), float64(j.DesafiosCumpridos)*pontosPorDesafio)
-	somar(fmt.Sprintf("%d medalha(s) de honra", len(j.Honras)), float64(len(j.Honras))*pontosPorHonra)
+	pontosCondecoracoes := 0
+	for _, c := range j.Condecoracoes {
+		pontosCondecoracoes += c.Pontos
+	}
+	somar(fmt.Sprintf("%d condecoração(ões) do admin", len(j.Condecoracoes)), float64(pontosCondecoracoes))
 	if soma < 0 {
 		soma = 0
 	}
@@ -230,7 +237,9 @@ func regrasDePontos() []string {
 		n(pontosEspecial) + " por medalha especial (as engraçadas não valem pontos)",
 		n(pontosPorCidade) + " por cidade visitada",
 		n(pontosPorDesafio) + " por desafio da semana cumprido",
-		n(pontosPorHonra) + " por medalha de honra (dada pelo admin)",
+		fmt.Sprintf("Condecorações do admin: comum %s, rara %s, sombria %s, épica %s, lendárias (Medalha de Honra e Marca do Ceifador) %s; zoeira não vale pontos",
+			n(float64(pontosRaridade[RaridadeComum])), n(float64(pontosRaridade[RaridadeRara])), n(float64(pontosRaridade[RaridadeSombria])),
+			n(float64(pontosRaridade[RaridadeEpica])), n(float64(pontosRaridade[RaridadeLendaria]))),
 		"O total nunca fica abaixo de zero",
 	}
 }

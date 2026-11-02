@@ -15,7 +15,7 @@ import (
 )
 
 // LeitorRanking monta o ranking a partir do PerkLog (pacote ranking), com os
-// extras do banco (honras e pódios).
+// extras do banco (medalhas do admin, visuais e pódios).
 type LeitorRanking interface {
 	Ler(desde time.Time, extras ranking.Extras) (ranking.Ranking, error)
 }
@@ -27,19 +27,14 @@ type Temporadas interface {
 	AbrirTemporada(ctx context.Context, nome string, inicio, agora time.Time, fotoDaAnterior string) error
 }
 
-// Honras guarda as medalhas de honra (pacote store).
-type Honras interface {
-	InserirHonra(ctx context.Context, h store.Honra) error
-	ListarHonras(ctx context.Context, desde time.Time) ([]store.Honra, error)
-}
-
 // ComRanking liga GET /ranking, GET /temporadas e POST /servidor/temporada.
-// Se t também guardar honras (o store guarda), liga POST /servidor/honra.
+// Se t também guardar condecorações (o store guarda), liga as rotas do admin
+// para condecorar e personalizar nomes (condecoracoes.go).
 func ComRanking(l LeitorRanking, t Temporadas) Opcao {
 	return func(h *Handlers) {
 		h.ranking, h.temporadas = l, t
-		if hs, ok := t.(Honras); ok {
-			h.honras = hs
+		if c, ok := t.(Condecoracoes); ok {
+			h.condecoracoes = c
 		}
 	}
 }
@@ -47,17 +42,26 @@ func ComRanking(l LeitorRanking, t Temporadas) Opcao {
 // podiosNaFoto: quantos nomes do ranking final entram no Hall da fama.
 const podiosNaFoto = 3
 
-// extras junta o que o ranking precisa do banco: as honras a partir de
-// desde e os pódios das temporadas encerradas (da foto final de cada uma).
-func (h *Handlers) extras(ctx context.Context, desde time.Time) (ranking.Extras, error) {
+// extras junta o que o ranking precisa do banco: todas as medalhas dadas
+// pelo admin (o ranking filtra as da temporada), os visuais e os pódios das
+// temporadas encerradas (da foto final de cada uma), com as lendárias de cada.
+func (h *Handlers) extras(ctx context.Context) (ranking.Extras, error) {
 	var e ranking.Extras
-	if h.honras != nil {
-		lista, err := h.honras.ListarHonras(ctx, desde)
+	if h.condecoracoes != nil {
+		lista, err := h.condecoracoes.ListarCondecoracoes(ctx, time.Time{})
 		if err != nil {
 			return e, err
 		}
 		for _, x := range lista {
-			e.Honras = append(e.Honras, ranking.Honra{Jogador: x.Jogador, Motivo: x.Motivo, Por: x.Por, Quando: x.Quando})
+			e.Concedidas = append(e.Concedidas, paraConcedida(x))
+		}
+		visuais, err := h.condecoracoes.ListarVisuais(ctx)
+		if err != nil {
+			return e, err
+		}
+		e.Visuais = map[string]ranking.Visual{}
+		for _, v := range visuais {
+			e.Visuais[strings.ToLower(v.Jogador)] = ranking.Visual{Cor: v.Cor, Efeito: v.Efeito, Emojis: v.Emojis, Titulo: v.Titulo}
 		}
 	}
 	if h.temporadas != nil {
@@ -81,10 +85,20 @@ func (h *Handlers) extras(ctx context.Context, desde time.Time) (ranking.Extras,
 			for i := 0; i < len(foto.Jogadores) && i < podiosNaFoto; i++ {
 				p.Jogadores = append(p.Jogadores, foto.Jogadores[i].Nome)
 			}
+			for _, c := range e.Concedidas {
+				item, ok := ranking.BuscarNoCatalogo(c.Medalha)
+				if ok && item.Motivo && !c.Quando.Before(t.Inicio) && c.Quando.Before(*t.Fim) {
+					p.Lendarios = append(p.Lendarios, ranking.Lendario{Jogador: c.Jogador, Nome: item.Nome, Icone: item.Icone, Motivo: c.Motivo})
+				}
+			}
 			e.Podios = append(e.Podios, p)
 		}
 	}
 	return e, nil
+}
+
+func paraConcedida(c store.Condecoracao) ranking.Concedida {
+	return ranking.Concedida{ID: c.ID, Jogador: c.Jogador, Medalha: c.Medalha, Nivel: c.Nivel, Motivo: c.Motivo, Por: c.Por, Quando: c.Quando}
 }
 
 type temporadaResposta struct {
@@ -129,7 +143,7 @@ func (h *Handlers) Ranking(w http.ResponseWriter, r *http.Request) {
 		t := paraResposta(*atual)
 		temporada = &t
 	}
-	extras, err := h.extras(r.Context(), desde)
+	extras, err := h.extras(r.Context())
 	if err != nil {
 		log.Printf("extras do ranking: %v", err)
 		http.Error(w, "não deu para ler as medalhas do banco", http.StatusInternalServerError)
@@ -221,7 +235,7 @@ func (h *Handlers) NovaTemporada(w http.ResponseWriter, r *http.Request) {
 	}
 	foto := ""
 	if atual != nil {
-		extras, err := h.extras(r.Context(), atual.Inicio)
+		extras, err := h.extras(r.Context())
 		if err != nil {
 			log.Printf("extras para a foto da temporada: %v", err)
 			http.Error(w, "não deu para guardar o ranking final; nada foi alterado", http.StatusInternalServerError)
@@ -247,48 +261,4 @@ func (h *Handlers) NovaTemporada(w http.ResponseWriter, r *http.Request) {
 	}
 	h.anotar(r, eventos.TipoTemporada, detalhe)
 	responderJSON(w, http.StatusCreated, map[string]string{"mensagem": "temporada aberta"})
-}
-
-const (
-	maxNomeJogadorHonra = 40
-	maxMotivoHonra      = 120
-)
-
-// NovaHonra (só admin) dá uma medalha de honra a um jogador, com o motivo.
-// Vale 50 pontos no ranking e aparece na linha do tempo.
-func (h *Handlers) NovaHonra(w http.ResponseWriter, r *http.Request) {
-	if h.honras == nil {
-		http.Error(w, "medalhas de honra não configuradas", http.StatusServiceUnavailable)
-		return
-	}
-	var pedido struct {
-		Jogador string `json:"jogador"`
-		Motivo  string `json:"motivo"`
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 2048)
-	if err := json.NewDecoder(r.Body).Decode(&pedido); err != nil {
-		http.Error(w, "corpo inválido: envie {\"jogador\": \"...\", \"motivo\": \"...\"}", http.StatusBadRequest)
-		return
-	}
-	jogador, motivo := strings.TrimSpace(pedido.Jogador), strings.TrimSpace(pedido.Motivo)
-	if jogador == "" || utf8.RuneCountInString(jogador) > maxNomeJogadorHonra {
-		http.Error(w, "o nome do jogador precisa ter de 1 a 40 caracteres", http.StatusBadRequest)
-		return
-	}
-	if motivo == "" || utf8.RuneCountInString(motivo) > maxMotivoHonra {
-		http.Error(w, "o motivo precisa ter de 1 a 120 caracteres", http.StatusBadRequest)
-		return
-	}
-	por := "admin"
-	if u, ok := r.Context().Value(chaveUsuario).(*store.Usuario); ok {
-		por = u.Username
-	}
-	honra := store.Honra{Jogador: jogador, Motivo: motivo, Por: por, Quando: time.Now().UTC()}
-	if err := h.honras.InserirHonra(r.Context(), honra); err != nil {
-		log.Printf("inserir honra: %v", err)
-		http.Error(w, "não deu para guardar a medalha", http.StatusInternalServerError)
-		return
-	}
-	h.anotar(r, eventos.TipoHonra, "medalha de honra para "+jogador+": "+motivo)
-	responderJSON(w, http.StatusCreated, map[string]string{"mensagem": "medalha de honra dada"})
 }

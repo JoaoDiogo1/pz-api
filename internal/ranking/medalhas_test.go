@@ -317,21 +317,24 @@ func TestDesafioCumpridoDaPontos(t *testing.T) {
 	}
 }
 
-func TestHonrasEPodios(t *testing.T) {
+func TestCondecoracoesEPodios(t *testing.T) {
 	t0 := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
 	desde := t0.Add(-time.Hour)
 	linhas := lerLinhas(t, perk(t0, "Ana", naEstrada, "Login", 1), perk(t0, "Bia", naEstrada, "Login", 1))
 	extras := Extras{
-		Honras: []Honra{
-			{Jogador: "ana", Motivo: "Defendeu a base", Por: "diogo", Quando: t0},
-			{Jogador: "Ana", Motivo: "De outra temporada", Por: "diogo", Quando: desde.Add(-time.Hour)},
+		Concedidas: []Concedida{
+			{ID: 1, Jogador: "ana", Medalha: "heroico:honra", Motivo: "Defendeu a base", Por: "diogo", Quando: t0},
+			{ID: 2, Jogador: "Ana", Medalha: "heroico:honra", Motivo: "De outra temporada", Por: "diogo", Quando: desde.Add(-time.Hour)},
+			{ID: 3, Jogador: "Ana", Medalha: "heroico:heroi", Por: "diogo", Quando: t0.Add(-time.Minute)},
+			{ID: 4, Jogador: "Ana", Medalha: "heroico:fogo-amigo", Por: "diogo", Quando: t0.Add(-2 * time.Minute)},
+			{ID: 5, Jogador: "Ana", Medalha: "saiu:do-catalogo", Por: "diogo", Quando: t0},
 		},
 		Podios: []Podio{{Temporada: "T1", Fim: desde, Jogadores: []string{"bia", "Ana"}}},
 	}
 	r := MontarCompleto(linhas, nil, extras, desde, t0.Add(time.Hour))
 	ana, bia := achar(t, r, "Ana"), achar(t, r, "Bia")
-	if len(ana.Honras) != 1 || ana.Honras[0].Motivo != "Defendeu a base" {
-		t.Errorf("honras = %+v (só as da temporada)", ana.Honras)
+	if len(ana.Condecoracoes) != 3 || ana.Condecoracoes[0].Nome != "Medalha de Honra" || ana.Condecoracoes[0].Motivo != "Defendeu a base" {
+		t.Fatalf("condecorações = %+v (só as da temporada, a mais recente primeiro)", ana.Condecoracoes)
 	}
 	if !especial(bia, "campeao").Obtida || !especial(bia, "podio").Obtida {
 		t.Error("Bia foi campeã")
@@ -344,15 +347,101 @@ func TestHonrasEPodios(t *testing.T) {
 	}
 	tem := false
 	for _, p := range ana.Conta {
-		if p.Rotulo == "1 medalha(s) de honra" && p.Pontos == 50 {
+		if p.Rotulo == "3 condecoração(ões) do admin" && p.Pontos == 180 { // 150 + 30 + 0
 			tem = true
 		}
 	}
 	if !tem {
-		t.Errorf("conta da Ana sem a honra: %+v", ana.Conta)
+		t.Errorf("conta da Ana sem as condecorações: %+v", ana.Conta)
 	}
-	if !strings.Contains(r.LinhaDoTempo[0].Texto, "medalha de honra") {
+	if !strings.Contains(r.LinhaDoTempo[0].Texto, "Medalha de Honra") || r.LinhaDoTempo[0].Jogador != "Ana" {
 		t.Errorf("linha do tempo = %+v", r.LinhaDoTempo)
+	}
+	if len(r.Destaques) != 1 || r.Destaques[0].Icone != "🎖️" {
+		t.Errorf("destaques = %+v (só a lendária; a rara não entra)", r.Destaques)
+	}
+	a := ana.Aparencia
+	if a.Cor != "amarelo" || a.Efeito != "dourado" || a.Raridade != RaridadeLendaria || strings.Join(a.Emojis, "") != "🎖️🦸🤡" {
+		t.Errorf("aparência = %+v", a)
+	}
+	if ana.Caminho.Titulo != "Paladino" || ana.Caminho.Posicao != 0 {
+		t.Errorf("caminho = %+v", ana.Caminho)
+	}
+	if bia.Aparencia.Cor != "" || len(bia.Aparencia.Emojis) != 0 || bia.Caminho.Titulo != "" {
+		t.Errorf("Bia sem condecorações: %+v %+v", bia.Aparencia, bia.Caminho)
+	}
+	if len(r.Catalogo) != 71 {
+		t.Errorf("catálogo com %d medalhas, queria 71", len(r.Catalogo))
+	}
+}
+
+func TestAdminConcedeMedalhasDoJogo(t *testing.T) {
+	t0 := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	linhas := lerLinhas(t, perk(t0, "Ana", naEstrada, "Login", 1))
+	base := achar(t, MontarCompleto(linhas, nil, Extras{}, time.Time{}, t0), "Ana")
+	extras := Extras{Concedidas: []Concedida{
+		{Jogador: "Ana", Medalha: "trilha:atirador", Nivel: 3, Quando: t0},
+		{Jogador: "Ana", Medalha: "trilha:atirador", Nivel: 1, Quando: t0}, // nível menor não rebaixa
+		{Jogador: "Ana", Medalha: "especial:maratonista", Quando: t0},
+		{Jogador: "Ana", Medalha: "especial:maratonista", Quando: t0},
+		{Jogador: "Ana", Medalha: "conquista:mestre", Quando: t0},
+	}}
+	ana := achar(t, MontarCompleto(linhas, nil, extras, time.Time{}, t0), "Ana")
+	var atirador Trilha
+	for _, tr := range ana.Trilhas {
+		if tr.ID == "atirador" {
+			atirador = tr
+		}
+	}
+	if atirador.Nivel != 3 || atirador.NomeNivel != "Ouro" || !atirador.Admin {
+		t.Errorf("trilha = %+v", atirador)
+	}
+	if e := especial(ana, "maratonista"); !e.Obtida || !e.Admin || e.Vezes != 2 {
+		t.Errorf("especial = %+v", e)
+	}
+	mestre := false
+	for _, c := range ana.Conquistas {
+		if c.ID == "mestre" && c.Obtida && c.Admin {
+			mestre = true
+		}
+	}
+	if !mestre || ana.TotalConquistas != base.TotalConquistas+1 {
+		t.Errorf("conquista mestre não veio do admin: %d → %d", base.TotalConquistas, ana.TotalConquistas)
+	}
+	if ana.Pontos != base.Pontos+50+40 { // ouro 50 + especial 20×2
+		t.Errorf("pontos %d → %d", base.Pontos, ana.Pontos)
+	}
+	if len(ana.Condecoracoes) != 0 {
+		t.Errorf("medalhas do jogo não vão para a vitrine de condecorações: %+v", ana.Condecoracoes)
+	}
+}
+
+func TestAparenciaECaminho(t *testing.T) {
+	t0 := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	linhas := lerLinhas(t, perk(t0, "Sly", naEstrada, "Login", 1), perk(t0, "Bia", naEstrada, "Login", 1))
+	extras := Extras{
+		Concedidas: []Concedida{
+			{Jogador: "Sly", Medalha: "sombrio:ceifador", Quando: t0.Add(-3 * time.Minute)},
+			{Jogador: "Sly", Medalha: "sombrio:ceifador", Quando: t0.Add(-2 * time.Minute)},
+			{Jogador: "Sly", Medalha: "heroico:provedor", Quando: t0.Add(-time.Minute)},
+			{Jogador: "Bia", Medalha: "heroico:honra", Motivo: "x", Quando: t0.Add(-time.Minute)},
+			{Jogador: "Bia", Medalha: "sombrio:marca-do-ceifador", Motivo: "y", Quando: t0},
+		},
+		Visuais: map[string]Visual{"sly": {Efeito: "nenhum", Emojis: []string{"🐺"}, Titulo: "O Açougueiro"}},
+	}
+	r := MontarCompleto(linhas, nil, extras, time.Time{}, t0)
+	sly, bia := achar(t, r, "Sly"), achar(t, r, "Bia")
+	// Sombria comum não pinta o nome: a cor vem da heroica comum (verde).
+	if sly.Aparencia.Cor != "verde" || sly.Aparencia.Efeito != "" || strings.Join(sly.Aparencia.Emojis, "") != "🐺" ||
+		sly.Aparencia.Titulo != "O Açougueiro" || !sly.Aparencia.Personalizada {
+		t.Errorf("Sly = %+v", sly.Aparencia)
+	}
+	if sly.Caminho.Sombrio != 80 || sly.Caminho.Heroico != 15 || sly.Caminho.Titulo != "Lenda Sombria" {
+		t.Errorf("caminho do Sly = %+v", sly.Caminho)
+	}
+	// Duas lendárias: vale a mais recente (Marca do Ceifador).
+	if bia.Aparencia.Cor != "vermelho" || bia.Aparencia.Efeito != "sangue" || bia.Caminho.Titulo != "Anti-herói" {
+		t.Errorf("Bia = %+v %+v", bia.Aparencia, bia.Caminho)
 	}
 }
 
@@ -379,12 +468,12 @@ func TestLeitorUsaLogDeUsuarios(t *testing.T) {
 
 	l := NewLeitor(pasta, utc)
 	l.agora = func() time.Time { return time.Date(2026, 10, 20, 14, 0, 0, 0, utc) }
-	r, err := l.Ler(time.Time{}, Extras{Honras: []Honra{{Jogador: "Ana", Motivo: "x", Quando: time.Date(2026, 10, 20, 9, 0, 0, 0, utc)}}})
+	r, err := l.Ler(time.Time{}, Extras{Concedidas: []Concedida{{Jogador: "Ana", Medalha: "heroico:heroi", Quando: time.Date(2026, 10, 20, 9, 0, 0, 0, utc)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ana := achar(t, r, "Ana")
-	if ana.HorasOnline != 3 || len(ana.Honras) != 1 {
-		t.Errorf("Ana: %vh online (queria 1h + 2h), honras %d", ana.HorasOnline, len(ana.Honras))
+	if ana.HorasOnline != 3 || len(ana.Condecoracoes) != 1 {
+		t.Errorf("Ana: %vh online (queria 1h + 2h), condecorações %d", ana.HorasOnline, len(ana.Condecoracoes))
 	}
 }

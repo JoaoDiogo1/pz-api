@@ -25,7 +25,10 @@ func (h *Handlers) Rotas() http.Handler {
 	mux.HandleFunc("POST /servidor/ligar", h.RequerAdmin(h.LigarServidor))
 	mux.HandleFunc("POST /servidor/desligar", h.RequerAdmin(h.DesligarServidor))
 	mux.HandleFunc("POST /servidor/temporada", h.RequerAdmin(h.NovaTemporada))
-	mux.HandleFunc("POST /servidor/honra", h.RequerAdmin(h.NovaHonra))
+	mux.HandleFunc("POST /servidor/condecorar", h.RequerAdmin(h.Condecorar))
+	mux.HandleFunc("POST /servidor/condecorar/retirar", h.RequerAdmin(h.RetirarCondecoracao))
+	mux.HandleFunc("POST /servidor/visual", h.RequerAdmin(h.SalvarVisual))
+	mux.HandleFunc("POST /servidor/visual/limpar", h.RequerAdmin(h.LimparVisual))
 	mux.HandleFunc("GET /jobs/{id}", h.RequerAdmin(h.ConsultarJob))
 
 	mux.HandleFunc("GET /admin/diagnostico", h.RequerAdmin(h.ListarDiagnosticos))
@@ -33,6 +36,7 @@ func (h *Handlers) Rotas() http.Handler {
 	mux.HandleFunc("GET /admin/log-jogo", h.RequerAdmin(h.LogDoJogo))
 	mux.HandleFunc("GET /admin/eventos", h.RequerAdmin(h.ListarEventos))
 	mux.HandleFunc("GET /admin/gasto", h.RequerAdmin(h.GastoDoMes))
+	mux.HandleFunc("GET /admin/condecoracoes", h.RequerAdmin(h.ListarCondecoracoes))
 
 	web.Registrar(mux)
 

@@ -21,6 +21,8 @@ type Ranking struct {
 	Recordes      []Recorde       `json:"recordes"`                  // historia.go
 	LinhaDoTempo  []Acontecimento `json:"linha_do_tempo"`            // mais recentes primeiro
 	HallDaFama    []Podio         `json:"hall_da_fama"`              // temporadas encerradas
+	Destaques     []Acontecimento `json:"destaques"`                 // condecorações épicas e lendárias das últimas 24 h
+	Catalogo      []ItemCatalogo  `json:"catalogo"`                  // todas as medalhas (catalogo.go)
 	TemPresenca   bool            `json:"tem_presenca"`              // há log de entradas e saídas (medalhas de tempo online)
 	CalculadoEm   time.Time       `json:"calculado_em"`
 }
@@ -54,7 +56,9 @@ type Jogador struct {
 	// Medalhas (medalhas.go) e ficha (historia.go).
 	Trilhas           []Trilha          `json:"trilhas"`
 	Especiais         []Conquista       `json:"especiais"`
-	Honras            []Honra           `json:"honras"`
+	Condecoracoes     []Condecoracao    `json:"condecoracoes"` // heroicas e sombrias, a mais recente primeiro
+	Aparencia         Aparencia         `json:"aparencia"`     // cor, efeito, emojis e título do nome
+	Caminho           Caminho           `json:"caminho"`
 	Cidades           []string          `json:"cidades"` // na ordem da primeira visita
 	HorasOnline       float64           `json:"horas_online"`
 	MaiorSessaoMin    int               `json:"maior_sessao_min"`
@@ -123,7 +127,7 @@ func Montar(linhas []Linha, desde, agora time.Time) Ranking {
 }
 
 // MontarCompleto é o Montar com as sessões (log de entradas e saídas) e os
-// extras do banco (honras e pódios).
+// extras do banco (medalhas dadas pelo admin, visuais e pódios).
 func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agora time.Time) Ranking {
 	por := map[string]*Jogador{}
 	var mortes []Morte
@@ -170,7 +174,7 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 		if cidade != "" && !contem(j.Cidades, cidade) {
 			if len(j.Cidades) > 0 {
 				sem.cidadesNovas++
-				linha = append(linha, Acontecimento{Quando: l.Quando, Icone: "🗺️", Texto: fmt.Sprintf("%s chegou a %s pela primeira vez", l.Jogador, cidade)})
+				linha = append(linha, Acontecimento{Quando: l.Quando, Jogador: l.Jogador, Icone: "🗺️", Texto: fmt.Sprintf("%s chegou a %s pela primeira vez", l.Jogador, cidade)})
 			}
 			j.Cidades = append(j.Cidades, cidade)
 		}
@@ -196,7 +200,7 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 			if cidade != "" {
 				onde = " em " + cidade
 			}
-			linha = append(linha, Acontecimento{Quando: l.Quando, Icone: "🪦", Texto: fmt.Sprintf("%s morreu%s depois de %dh de vida", l.Jogador, onde, l.Horas)})
+			linha = append(linha, Acontecimento{Quando: l.Quando, Jogador: l.Jogador, Icone: "🪦", Texto: fmt.Sprintf("%s morreu%s depois de %dh de vida", l.Jogador, onde, l.Horas)})
 		case Habilidades, SubiuNivel:
 			j.Vivo = true
 			if l.Tipo == SubiuNivel {
@@ -204,7 +208,7 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 					sem.niveis[hab]++
 					j.niveisPorDia[l.Quando.In(fusoJogadores).Format(time.DateOnly)]++
 					if n >= nivelParaLinhaDoTempo {
-						linha = append(linha, Acontecimento{Quando: l.Quando, Icone: "📈", Texto: fmt.Sprintf("%s chegou ao nível %d em %s", l.Jogador, n, rotulo(hab))})
+						linha = append(linha, Acontecimento{Quando: l.Quando, Jogador: l.Jogador, Icone: "📈", Texto: fmt.Sprintf("%s chegou ao nível %d em %s", l.Jogador, n, rotulo(hab))})
 					}
 				}
 			}
@@ -232,7 +236,7 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 	}
 
 	r := Ranking{Jogadores: []Jogador{}, Especialistas: []Especialista{}, Mortes: []Morte{}, Patentes: listaPatentes(), Regras: regrasDePontos(),
-		Recordes: []Recorde{}, LinhaDoTempo: []Acontecimento{}, HallDaFama: []Podio{}, CalculadoEm: agora}
+		Recordes: []Recorde{}, LinhaDoTempo: []Acontecimento{}, HallDaFama: []Podio{}, Destaques: []Acontecimento{}, Catalogo: Catalogo(), CalculadoEm: agora}
 	if !desde.IsZero() {
 		d := desde
 		r.Desde = &d
@@ -266,15 +270,24 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 		}
 	}
 
-	// Extras: honras desta temporada e pódios das encerradas.
-	for _, h := range extras.Honras {
-		if !desde.IsZero() && h.Quando.Before(desde) {
+	// Extras: medalhas dadas pelo admin nesta temporada e pódios das encerradas.
+	concedidas := map[*Jogador][]Concedida{}
+	for _, c := range extras.Concedidas {
+		if !desde.IsZero() && c.Quando.Before(desde) {
 			continue
 		}
+		item, ok := BuscarNoCatalogo(c.Medalha)
+		if !ok {
+			continue // medalha que saiu do catálogo
+		}
 		for _, j := range lista {
-			if strings.EqualFold(j.Nome, h.Jogador) {
-				j.Honras = append(j.Honras, h)
-				linha = append(linha, Acontecimento{Quando: h.Quando, Icone: "🎖️", Texto: fmt.Sprintf("%s recebeu uma medalha de honra: %s", j.Nome, h.Motivo)})
+			if !strings.EqualFold(j.Nome, c.Jogador) {
+				continue
+			}
+			concedidas[j] = append(concedidas[j], c)
+			linha = append(linha, acontecimentoDaConcedida(j.Nome, item, c))
+			if (item.Grupo == GrupoHeroico || item.Grupo == GrupoSombrio) && forcaRaridade[item.Raridade] >= forcaRaridade[RaridadeEpica] && agora.Sub(c.Quando) < 24*time.Hour {
+				r.Destaques = append(r.Destaques, acontecimentoDaConcedida(j.Nome, item, c))
 			}
 		}
 	}
@@ -322,9 +335,6 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 		online := onlineEntre(sessoes, strings.ToLower(j.Nome), atual, atual.AddDate(0, 0, 7))
 		v := desafioDaSemana(atual).medir(s, online)
 		j.Desafio = &ProgressoDesafio{Atual: v, Meta: r.Desafio.Meta, Feito: v >= r.Desafio.Meta}
-		if j.Honras == nil {
-			j.Honras = []Honra{}
-		}
 	}
 
 	r.Especialistas = especialistas(lista)
@@ -339,9 +349,13 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 		}
 		calcularTrilhas(j)
 		calcularEspeciais(j)
+		aplicarConcedidas(j, concedidas[j])
 		calcularPontos(j)
 		calcularPatente(j)
 		calcularConquistas(j)
+		aplicarConquistasConcedidas(j, concedidas[j])
+		calcularAparencia(j, extras.Visuais[strings.ToLower(j.Nome)])
+		calcularCaminho(j)
 	}
 	calcularRaridades(lista)
 	for _, j := range lista {
@@ -357,6 +371,10 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 	r.Destaque = destaqueDaSemana(r.Jogadores)
 	r.Recordes = recordes(lista)
 	r.LinhaDoTempo = ultimosAcontecimentos(linha)
+	sort.SliceStable(r.Destaques, func(a, b int) bool { return r.Destaques[a].Quando.After(r.Destaques[b].Quando) })
+	if len(r.Destaques) > maxDestaques {
+		r.Destaques = r.Destaques[:maxDestaques]
+	}
 
 	for i := len(mortes) - 1; i >= 0 && len(r.Mortes) < maxMortesNoMural; i-- {
 		r.Mortes = append(r.Mortes, mortes[i])
