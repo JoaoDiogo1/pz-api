@@ -140,7 +140,7 @@ func TestVidasCidadesEEspeciaisDoPerkLog(t *testing.T) {
 	for _, p := range ana.Conta {
 		conta = append(conta, fmt.Sprintf("%s=%v", p.Rotulo, p.Pontos))
 	}
-	for _, quero := range []string{"3 cidade(s) visitada(s)=45", "2 medalha(s) especial(is)=40"} {
+	for _, quero := range []string{"3 cidade(s) visitada(s)=45", "2 medalha(s) especial(is)=30"} { // Louisville 20 + longe de casa 10
 		if !strings.Contains(strings.Join(conta, "; "), quero) {
 			t.Errorf("conta sem %q: %v", quero, conta)
 		}
@@ -347,7 +347,7 @@ func TestCondecoracoesEPodios(t *testing.T) {
 	}
 	tem := false
 	for _, p := range ana.Conta {
-		if p.Rotulo == "3 condecoração(ões) do admin" && p.Pontos == 180 { // 150 + 30 + 0
+		if p.Rotulo == "3 condecoração(ões) do admin" && p.Pontos == 190 { // 150 + 40 + 0
 			tem = true
 		}
 	}
@@ -408,7 +408,7 @@ func TestAdminConcedeMedalhasDoJogo(t *testing.T) {
 	if !mestre || ana.TotalConquistas != base.TotalConquistas+1 {
 		t.Errorf("conquista mestre não veio do admin: %d → %d", base.TotalConquistas, ana.TotalConquistas)
 	}
-	if ana.Pontos != base.Pontos+50+40 { // ouro 50 + especial 20×2
+	if ana.Pontos != base.Pontos+50+36 { // ouro 50 + maratonista 18×2
 		t.Errorf("pontos %d → %d", base.Pontos, ana.Pontos)
 	}
 	if len(ana.Condecoracoes) != 0 {
@@ -421,8 +421,8 @@ func TestAparenciaECaminho(t *testing.T) {
 	linhas := lerLinhas(t, perk(t0, "Sly", naEstrada, "Login", 1), perk(t0, "Bia", naEstrada, "Login", 1))
 	extras := Extras{
 		Concedidas: []Concedida{
-			{Jogador: "Sly", Medalha: "sombrio:ceifador", Quando: t0.Add(-3 * time.Minute)},
-			{Jogador: "Sly", Medalha: "sombrio:ceifador", Quando: t0.Add(-2 * time.Minute)},
+			{Jogador: "Sly", Medalha: "sombrio:cacador-noturno", Quando: t0.Add(-3 * time.Minute)},
+			{Jogador: "Sly", Medalha: "sombrio:cacador-noturno", Quando: t0.Add(-2 * time.Minute)},
 			{Jogador: "Sly", Medalha: "heroico:provedor", Quando: t0.Add(-time.Minute)},
 			{Jogador: "Bia", Medalha: "heroico:honra", Motivo: "x", Quando: t0.Add(-time.Minute)},
 			{Jogador: "Bia", Medalha: "sombrio:marca-do-ceifador", Motivo: "y", Quando: t0},
@@ -436,8 +436,13 @@ func TestAparenciaECaminho(t *testing.T) {
 		sly.Aparencia.Titulo != "O Açougueiro" || !sly.Aparencia.Personalizada {
 		t.Errorf("Sly = %+v", sly.Aparencia)
 	}
-	if sly.Caminho.Sombrio != 80 || sly.Caminho.Heroico != 15 || sly.Caminho.Titulo != "Lenda Sombria" {
+	if sly.Caminho.Sombrio != 30 || sly.Caminho.Heroico != 12 || sly.Caminho.Titulo != "Lenda Sombria" {
 		t.Errorf("caminho do Sly = %+v", sly.Caminho)
+	}
+	// Sombria épica pinta o nome de vermelho (sem efeito).
+	r2 := MontarCompleto(linhas, nil, Extras{Concedidas: []Concedida{{Jogador: "Sly", Medalha: "sombrio:ceifador", Quando: t0}}}, time.Time{}, t0)
+	if a := achar(t, r2, "Sly").Aparencia; a.Cor != "vermelho" || a.Efeito != "" || len(r2.Destaques) != 1 {
+		t.Errorf("sombria épica = %+v, destaques %d", a, len(r2.Destaques))
 	}
 	// Duas lendárias: vale a mais recente (Marca do Ceifador).
 	if bia.Aparencia.Cor != "vermelho" || bia.Aparencia.Efeito != "sangue" || bia.Caminho.Titulo != "Anti-herói" {
@@ -475,5 +480,37 @@ func TestLeitorUsaLogDeUsuarios(t *testing.T) {
 	ana := achar(t, r, "Ana")
 	if ana.HorasOnline != 3 || len(ana.Condecoracoes) != 1 {
 		t.Errorf("Ana: %vh online (queria 1h + 2h), condecorações %d", ana.HorasOnline, len(ana.Condecoracoes))
+	}
+}
+
+func TestPontosDiversificados(t *testing.T) {
+	faixa := map[string][2]int{
+		RaridadeComum: {10, 18}, RaridadeSombria: {10, 18}, RaridadeRara: {25, 40}, RaridadeSombriaRara: {25, 40},
+		RaridadeEpica: {55, 80}, RaridadeSombriaEpica: {55, 80}, RaridadeLendaria: {150, 150}, RaridadeLendariaSombria: {150, 150},
+		RaridadeZoeira: {0, 0}, RaridadeSombriaZoeira: {0, 0},
+	}
+	valores := map[int]int{}
+	for _, it := range Catalogo() {
+		if it.Grupo != GrupoHeroico && it.Grupo != GrupoSombrio {
+			continue
+		}
+		f, ok := faixa[it.Raridade]
+		if !ok || it.Pontos < f[0] || it.Pontos > f[1] {
+			t.Errorf("%s (%s) vale %d, fora da faixa %v", it.ID, it.Raridade, it.Pontos, f)
+		}
+		if it.Pontos > 0 && it.Pontos < 150 {
+			valores[it.Pontos]++
+		}
+	}
+	for v, n := range valores {
+		if n > 2 {
+			t.Errorf("%d condecorações valem %d: o valor devia ser mais variado", n, v)
+		}
+	}
+	if it, _ := BuscarNoCatalogo("especial:campeao"); it.Pontos != 80 {
+		t.Errorf("campeão = %d", it.Pontos)
+	}
+	if it, _ := BuscarNoCatalogo("especial:lapides"); it.Pontos != 0 {
+		t.Errorf("colecionador de lápides é engraçada: %d", it.Pontos)
 	}
 }

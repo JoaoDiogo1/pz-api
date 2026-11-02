@@ -26,12 +26,13 @@ type Caminho struct {
 	Titulo  string `json:"titulo,omitempty"`
 }
 
-// Cor automática do nome pela raridade mais alta. Sombria comum e zoeira não
-// mudam a cor (ficam só nos selos).
+// Cor automática do nome pela raridade mais alta. Sombria comum, sombria rara
+// e zoeira não mudam a cor (ficam só nos selos).
 var aparenciaRaridade = map[string][2]string{
 	RaridadeComum:           {"verde", ""},
 	RaridadeRara:            {"azul", ""},
 	RaridadeEpica:           {"roxo", ""},
+	RaridadeSombriaEpica:    {"vermelho", ""},
 	RaridadeLendaria:        {"amarelo", "dourado"},
 	RaridadeLendariaSombria: {"vermelho", "sangue"},
 }

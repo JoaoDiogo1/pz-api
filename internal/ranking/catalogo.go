@@ -14,7 +14,9 @@ const (
 	RaridadeEpica           = "epica"
 	RaridadeLendaria        = "lendaria"
 	RaridadeZoeira          = "zoeira"
-	RaridadeSombria         = "sombria"
+	RaridadeSombria         = "sombria" // sombria comum
+	RaridadeSombriaRara     = "sombria-rara"
+	RaridadeSombriaEpica    = "sombria-epica"
 	RaridadeLendariaSombria = "lendaria-sombria"
 	RaridadeSombriaZoeira   = "sombria-zoeira"
 )
@@ -25,15 +27,11 @@ const (
 	LadoSombrio = "sombrio"
 )
 
-var pontosRaridade = map[string]int{
-	RaridadeComum: 15, RaridadeRara: 30, RaridadeEpica: 60, RaridadeLendaria: 150,
-	RaridadeSombria: 40, RaridadeLendariaSombria: 150,
-}
-
 // forcaRaridade: quanto maior, mais importante (cor do nome e ordem dos selos).
 var forcaRaridade = map[string]int{
-	RaridadeZoeira: 1, RaridadeSombriaZoeira: 1, RaridadeComum: 2, RaridadeRara: 3,
-	RaridadeSombria: 4, RaridadeEpica: 5, RaridadeLendaria: 6, RaridadeLendariaSombria: 6,
+	RaridadeZoeira: 1, RaridadeSombriaZoeira: 1, RaridadeComum: 2, RaridadeSombria: 2,
+	RaridadeRara: 3, RaridadeSombriaRara: 3, RaridadeEpica: 5, RaridadeSombriaEpica: 5,
+	RaridadeLendaria: 6, RaridadeLendariaSombria: 6,
 }
 
 // Lendárias pedem motivo: são o maior feito (ou o maior temor) da temporada.
@@ -64,44 +62,47 @@ const (
 	GrupoSombrio   = "sombrio"
 )
 
+// Cada condecoração tem o seu valor, pelo tamanho do feito, dentro da faixa
+// da raridade: comum 10-18, rara 25-40, épica 55-80, lendária 150, zoeira 0.
 type definicaoCondecoracao struct {
 	id, nome, icone, descricao, raridade string
+	pontos                               int
 }
 
 var heroicas = []definicaoCondecoracao{
-	{"olho-de-aguia", "Olho de Águia", "🎯", "Tiro certeiro que salvou o grupo", RaridadeComum},
-	{"anjo-da-guarda", "Anjo da Guarda", "🩹", "Tratou ou carregou um ferido", RaridadeComum},
-	{"provedor", "Provedor", "📦", "Trouxe loot ou munição para todos", RaridadeComum},
-	{"mao-na-graxa", "Mão na Graxa", "🔧", "Consertou ou achou um carro para o grupo", RaridadeComum},
-	{"heroi", "Herói", "🦸", "Salvou um amigo da morte", RaridadeRara},
-	{"muralha", "Muralha", "🛡️", "Segurou a defesa da base num ataque", RaridadeRara},
-	{"piloto-de-fuga", "Piloto de Fuga", "🚗", "Tirou o grupo de uma emboscada", RaridadeRara},
-	{"sabotador", "Sabotador", "📻", "Destruiu o rádio de uma base inimiga", RaridadeRara},
-	{"libertador", "Libertador", "🏚️", "Tomou uma base inimiga inteira", RaridadeEpica},
-	{"lider-de-esquadrao", "Líder de Esquadrão", "👑", "Comandou o grupo numa operação que deu certo", RaridadeEpica},
-	{"sobrevivente-impossivel", "Sobrevivente Impossível", "💀", "Escapou sozinho de uma situação perdida", RaridadeEpica},
-	{"honra", "Medalha de Honra", "🎖️", "O maior feito heroico da temporada", RaridadeLendaria},
-	{"fogo-amigo", "Fogo Amigo", "🤡", "Acertou um aliado", RaridadeZoeira},
-	{"fujao", "Fujão", "🐔", "Largou o grupo e correu", RaridadeZoeira},
-	{"barbeiro", "Barbeiro", "🚧", "Destruiu um carro do grupo", RaridadeZoeira},
-	{"isca-de-zumbi", "Isca de Zumbi", "🍖", "Atraiu uma horda para todo mundo", RaridadeZoeira},
+	{"olho-de-aguia", "Olho de Águia", "🎯", "Tiro certeiro que salvou o grupo", RaridadeComum, 18},
+	{"anjo-da-guarda", "Anjo da Guarda", "🩹", "Tratou ou carregou um ferido", RaridadeComum, 15},
+	{"provedor", "Provedor", "📦", "Trouxe loot ou munição para todos", RaridadeComum, 12},
+	{"mao-na-graxa", "Mão na Graxa", "🔧", "Consertou ou achou um carro para o grupo", RaridadeComum, 10},
+	{"heroi", "Herói", "🦸", "Salvou um amigo da morte", RaridadeRara, 40},
+	{"muralha", "Muralha", "🛡️", "Segurou a defesa da base num ataque", RaridadeRara, 35},
+	{"piloto-de-fuga", "Piloto de Fuga", "🚗", "Tirou o grupo de uma emboscada", RaridadeRara, 30},
+	{"sabotador", "Sabotador", "📻", "Destruiu o rádio de uma base inimiga", RaridadeRara, 25},
+	{"libertador", "Libertador", "🏚️", "Tomou uma base inimiga inteira", RaridadeEpica, 70},
+	{"lider-de-esquadrao", "Líder de Esquadrão", "👑", "Comandou o grupo numa operação que deu certo", RaridadeEpica, 55},
+	{"sobrevivente-impossivel", "Sobrevivente Impossível", "💀", "Escapou sozinho de uma situação perdida", RaridadeEpica, 80},
+	{"honra", "Medalha de Honra", "🎖️", "O maior feito heroico da temporada", RaridadeLendaria, 150},
+	{"fogo-amigo", "Fogo Amigo", "🤡", "Acertou um aliado", RaridadeZoeira, 0},
+	{"fujao", "Fujão", "🐔", "Largou o grupo e correu", RaridadeZoeira, 0},
+	{"barbeiro", "Barbeiro", "🚧", "Destruiu um carro do grupo", RaridadeZoeira, 0},
+	{"isca-de-zumbi", "Isca de Zumbi", "🍖", "Atraiu uma horda para todo mundo", RaridadeZoeira, 0},
 }
 
 var sombrias = []definicaoCondecoracao{
-	{"ceifador", "Ceifador", "☠️", "Derrubou outro jogador num confronto PvP", RaridadeSombria},
-	{"banho-de-sangue", "Banho de Sangue", "🩸", "Eliminou um grupo inteiro de NPCs sozinho", RaridadeSombria},
-	{"roleta-russa", "Roleta Russa", "🎲", "Entrou numa situação suicida e saiu vivo", RaridadeSombria},
-	{"mordido-e-de-pe", "Mordido e de Pé", "🧟", "Foi mordido, amputou e continuou lutando", RaridadeSombria},
-	{"cacador-noturno", "Caçador Noturno", "🌑", "Atacou na escuridão, sem lanterna", RaridadeSombria},
-	{"emboscador", "Emboscador", "🕷️", "Armou uma emboscada que pegou o inimigo desprevenido", RaridadeSombria},
-	{"fantasma", "Fantasma", "👁️", "Entrou e saiu de uma base inimiga sem ser visto", RaridadeSombria},
-	{"adrenalina", "Adrenalina", "💉", "Lutou até o fim quase sem vida", RaridadeSombria},
-	{"kamikaze", "Kamikaze", "🔥", "Se jogou na horda para abrir caminho ao grupo", RaridadeSombria},
-	{"fora-da-lei", "Fora da Lei", "🏴", "Virou \"Outlaw\" para os NPCs e assumiu", RaridadeSombria},
-	{"justiceiro", "Justiceiro", "⚖️", "Puniu quem traiu o grupo", RaridadeSombria},
-	{"marca-do-ceifador", "A Marca do Ceifador", "💀", "O jogador mais temido da temporada", RaridadeLendariaSombria},
-	{"traidor", "Traidor", "🗡️", "Atacou o próprio grupo", RaridadeSombriaZoeira},
-	{"alvo-ambulante", "Alvo Ambulante", "🎯", "Virou a vítima favorita de todo mundo", RaridadeSombriaZoeira},
+	{"ceifador", "Ceifador", "☠️", "Derrubou outro jogador num confronto PvP", RaridadeSombriaEpica, 65},
+	{"banho-de-sangue", "Banho de Sangue", "🩸", "Eliminou um grupo inteiro de NPCs sozinho", RaridadeSombriaEpica, 75},
+	{"roleta-russa", "Roleta Russa", "🎲", "Entrou numa situação suicida e saiu vivo", RaridadeSombriaEpica, 55},
+	{"mordido-e-de-pe", "Mordido e de Pé", "🧟", "Foi mordido, amputou e continuou lutando", RaridadeSombriaRara, 35},
+	{"cacador-noturno", "Caçador Noturno", "🌑", "Atacou na escuridão, sem lanterna", RaridadeSombria, 15},
+	{"emboscador", "Emboscador", "🕷️", "Armou uma emboscada que pegou o inimigo desprevenido", RaridadeSombria, 18},
+	{"fantasma", "Fantasma", "👁️", "Entrou e saiu de uma base inimiga sem ser visto", RaridadeSombriaRara, 30},
+	{"adrenalina", "Adrenalina", "💉", "Lutou até o fim quase sem vida", RaridadeSombriaRara, 25},
+	{"kamikaze", "Kamikaze", "🔥", "Se jogou na horda para abrir caminho ao grupo", RaridadeSombriaRara, 38},
+	{"fora-da-lei", "Fora da Lei", "🏴", "Virou \"Outlaw\" para os NPCs e assumiu", RaridadeSombria, 10},
+	{"justiceiro", "Justiceiro", "⚖️", "Puniu quem traiu o grupo", RaridadeSombriaRara, 28},
+	{"marca-do-ceifador", "A Marca do Ceifador", "💀", "O jogador mais temido da temporada", RaridadeLendariaSombria, 150},
+	{"traidor", "Traidor", "🗡️", "Atacou o próprio grupo", RaridadeSombriaZoeira, 0},
+	{"alvo-ambulante", "Alvo Ambulante", "🎯", "Virou a vítima favorita de todo mundo", RaridadeSombriaZoeira, 0},
 }
 
 // Catalogo devolve todas as medalhas, na ordem da tela: conquistas, trilhas,
@@ -120,11 +121,7 @@ func Catalogo() []ItemCatalogo {
 			Descricao: fmt.Sprintf("%s (%s %s)", t.descricao, strings.Join(metas, " · "), t.unidade), Pontos: int(pontosNivel[4]), Niveis: true})
 	}
 	for _, e := range especiais {
-		p := int(pontosEspecial)
-		if e.engracada {
-			p = 0
-		}
-		lista = append(lista, ItemCatalogo{ID: GrupoEspecial + ":" + e.id, Grupo: GrupoEspecial, Nome: e.nome, Icone: e.icone, Descricao: e.descricao, Pontos: p})
+		lista = append(lista, ItemCatalogo{ID: GrupoEspecial + ":" + e.id, Grupo: GrupoEspecial, Nome: e.nome, Icone: e.icone, Descricao: e.descricao, Pontos: e.pontos})
 	}
 	for _, grupo := range []struct {
 		nome, lado string
@@ -132,7 +129,7 @@ func Catalogo() []ItemCatalogo {
 	}{{GrupoHeroico, LadoHeroico, heroicas}, {GrupoSombrio, LadoSombrio, sombrias}} {
 		for _, d := range grupo.defs {
 			lista = append(lista, ItemCatalogo{ID: grupo.nome + ":" + d.id, Grupo: grupo.nome, Nome: d.nome, Icone: d.icone, Descricao: d.descricao,
-				Raridade: d.raridade, Lado: grupo.lado, Pontos: pontosRaridade[d.raridade], Motivo: raridadePedeMotivo(d.raridade)})
+				Raridade: d.raridade, Lado: grupo.lado, Pontos: d.pontos, Motivo: raridadePedeMotivo(d.raridade)})
 		}
 	}
 	return lista

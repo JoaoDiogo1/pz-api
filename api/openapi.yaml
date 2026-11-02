@@ -217,8 +217,9 @@ paths:
       tags: [servidor]
       summary: Dá qualquer medalha do catálogo a um jogador (só admin)
       description: |
-        Heroicas e sombrias vão para a vitrine e dão pontos pela raridade
-        (comum 15, rara 30, sombria 40, épica 60, lendária 150, zoeira 0).
+        Heroicas e sombrias vão para a vitrine; cada uma tem o seu valor, na
+        faixa da raridade (comum 10-18, rara 25-40, épica 55-80, lendária 150,
+        zoeira 0; o catálogo do GET /ranking traz o valor de cada uma).
         Trilhas sobem para o nível escolhido; conquistas e especiais ficam
         obtidas. Pode repetir. Lendárias pedem motivo. Fica em /servidor/
         porque é o caminho em que o CloudFront deixa passar POST para a API.
@@ -985,7 +986,7 @@ components:
                     medalha: {type: string, example: "heroico:heroi"}
                     nome: {type: string}
                     icone: {type: string}
-                    raridade: {type: string, enum: [comum, rara, epica, lendaria, zoeira, sombria, lendaria-sombria, sombria-zoeira]}
+                    raridade: {type: string, enum: [comum, rara, epica, lendaria, zoeira, sombria, sombria-rara, sombria-epica, lendaria-sombria, sombria-zoeira]}
                     lado: {type: string, enum: [heroico, sombrio]}
                     pontos: {type: integer}
                     motivo: {type: string}

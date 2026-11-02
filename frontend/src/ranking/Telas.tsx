@@ -239,7 +239,7 @@ export function TemporadaAnterior({ temporada }: { temporada: Temporada }) {
   )
 }
 
-const ordemRaridades = ['comum', 'rara', 'epica', 'lendaria', 'zoeira', 'sombria', 'lendaria-sombria', 'sombria-zoeira'] as const
+const ordemRaridades = ['comum', 'rara', 'epica', 'lendaria', 'zoeira', 'sombria', 'sombria-rara', 'sombria-epica', 'lendaria-sombria', 'sombria-zoeira'] as const
 
 // ComoFunciona: pontos, patentes e o valor de cada condecoração.
 export function ComoFunciona() {
@@ -251,7 +251,13 @@ export function ComoFunciona() {
       </Cartao>
     )
   }
-  const pontosPor = new Map((dados.catalogo ?? []).filter((i) => i.raridade).map((i) => [i.raridade!, i.pontos]))
+  // Faixa de pontos de cada raridade ("+10 a +18"), tirada do catálogo.
+  const faixa = (r: string) => {
+    const valores = (dados.catalogo ?? []).filter((i) => i.raridade === r).map((i) => i.pontos)
+    if (valores.length === 0 || Math.max(...valores) === 0) return '0'
+    const [menor, maior] = [Math.min(...valores), Math.max(...valores)]
+    return menor === maior ? `+${maior}` : `+${menor} a +${maior}`
+  }
   return (
     <Cartao titulo="❓ Como funciona a pontuação e as patentes">
       <div className="mt-3 grid gap-5 md:grid-cols-2">
@@ -267,12 +273,12 @@ export function ComoFunciona() {
             <ul className="flex flex-wrap gap-1.5">
               {ordemRaridades.map((r) => (
                 <li key={r} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${estiloRaridade[r].etiqueta}`}>
-                  {nomeRaridade[r]} {pontosPor.get(r) ? `+${pontosPor.get(r)}` : '· 0'}
+                  {nomeRaridade[r]} · {faixa(r)}
                 </li>
               ))}
             </ul>
             <p className="mt-2 text-xs text-zinc-500">
-              A cor do nome segue a condecoração mais alta (comum verde, rara azul, épica roxo, Medalha de Honra dourado, Marca do Ceifador vermelho-sangue). Épicas e lendárias aparecem numa faixa no topo do painel por 24 h.
+              Cada condecoração tem o seu valor, pelo tamanho do feito. A cor do nome segue a mais alta (comum verde, rara azul, épica roxo, sombria épica vermelho, Medalha de Honra dourado, Marca do Ceifador vermelho-sangue); sombrias comuns e raras ficam só nos emojis. Épicas e lendárias aparecem numa faixa no topo do painel por 24 h.
             </p>
           </div>
         </div>

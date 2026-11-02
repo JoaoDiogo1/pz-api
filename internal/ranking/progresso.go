@@ -234,12 +234,35 @@ func regrasDePontos() []string {
 		n(pontosPorMorte) + " por morte",
 		fmt.Sprintf("Medalhas de trilha: %s bronze, %s prata, %s ouro, %s diamante (só a mais alta de cada trilha)",
 			n(pontosNivel[1]), n(pontosNivel[2]), n(pontosNivel[3]), n(pontosNivel[4])),
-		n(pontosEspecial) + " por medalha especial (as engraçadas não valem pontos)",
+		"Medalhas especiais: " + faixaDePontos(func(it ItemCatalogo) bool { return it.Grupo == GrupoEspecial }) + ", conforme a medalha (as engraçadas não valem pontos)",
 		n(pontosPorCidade) + " por cidade visitada",
 		n(pontosPorDesafio) + " por desafio da semana cumprido",
-		fmt.Sprintf("Condecorações do admin: comum %s, rara %s, sombria %s, épica %s, lendárias (Medalha de Honra e Marca do Ceifador) %s; zoeira não vale pontos",
-			n(float64(pontosRaridade[RaridadeComum])), n(float64(pontosRaridade[RaridadeRara])), n(float64(pontosRaridade[RaridadeSombria])),
-			n(float64(pontosRaridade[RaridadeEpica])), n(float64(pontosRaridade[RaridadeLendaria]))),
+		fmt.Sprintf("Condecorações do admin (heroicas e sombrias), cada uma com o seu valor: comum %s, rara %s, épica %s, lendárias (Medalha de Honra e Marca do Ceifador) %s; zoeira não vale pontos",
+			faixaDeRaridade(RaridadeComum, RaridadeSombria), faixaDeRaridade(RaridadeRara, RaridadeSombriaRara),
+			faixaDeRaridade(RaridadeEpica, RaridadeSombriaEpica), faixaDeRaridade(RaridadeLendaria, RaridadeLendariaSombria)),
 		"O total nunca fica abaixo de zero",
 	}
+}
+
+// faixaDePontos devolve "+10 a +80" com o menor e o maior valor (acima de
+// zero) das medalhas do catálogo que passam no filtro.
+func faixaDePontos(filtro func(ItemCatalogo) bool) string {
+	menor, maior := 0, 0
+	for _, it := range Catalogo() {
+		if !filtro(it) || it.Pontos <= 0 {
+			continue
+		}
+		if menor == 0 || it.Pontos < menor {
+			menor = it.Pontos
+		}
+		maior = max(maior, it.Pontos)
+	}
+	if menor == maior {
+		return fmt.Sprintf("+%d", maior)
+	}
+	return fmt.Sprintf("+%d a +%d", menor, maior)
+}
+
+func faixaDeRaridade(raridades ...string) string {
+	return faixaDePontos(func(it ItemCatalogo) bool { return contemTexto(raridades, it.Raridade) })
 }

@@ -13,7 +13,9 @@ export const nomeRaridade: Record<RaridadeCondecoracao, string> = {
   epica: 'Épica',
   lendaria: 'Lendária',
   zoeira: 'Zoeira',
-  sombria: 'Sombria',
+  sombria: 'Sombria comum',
+  'sombria-rara': 'Sombria rara',
+  'sombria-epica': 'Sombria épica',
   'lendaria-sombria': 'Lendária sombria',
   'sombria-zoeira': 'Sombria · zoeira',
 }
@@ -29,7 +31,13 @@ export const estiloRaridade: Record<RaridadeCondecoracao, { cartao: string; titu
     etiqueta: 'bg-amber-900 text-amber-100',
   },
   zoeira: { cartao: 'border-zinc-600 bg-zinc-800/50', titulo: 'text-pink-300', etiqueta: 'bg-zinc-800 text-pink-300' },
-  sombria: { cartao: 'border-red-900 bg-gradient-to-br from-red-950/70 to-zinc-950/90', titulo: 'text-red-300', etiqueta: 'bg-red-950 text-red-300' },
+  sombria: { cartao: 'border-red-950 bg-gradient-to-br from-red-950/50 to-zinc-950/90', titulo: 'text-red-300/90', etiqueta: 'bg-red-950/70 text-red-300/90' },
+  'sombria-rara': { cartao: 'border-red-800 bg-gradient-to-br from-red-950/70 to-zinc-950/90', titulo: 'text-red-300', etiqueta: 'bg-red-950 text-red-300' },
+  'sombria-epica': {
+    cartao: 'border-red-600/80 bg-gradient-to-br from-red-950/90 to-black shadow-[0_0_12px_rgba(220,38,38,0.2)]',
+    titulo: 'text-red-200',
+    etiqueta: 'bg-red-900/80 text-red-200',
+  },
   'lendaria-sombria': {
     cartao: 'border-red-600 bg-gradient-to-br from-red-950 to-black shadow-[0_0_20px_rgba(220,38,38,0.35)]',
     titulo: 'text-red-200',
@@ -43,9 +51,11 @@ export const forcaRaridade: Record<RaridadeCondecoracao, number> = {
   zoeira: 1,
   'sombria-zoeira': 1,
   comum: 2,
+  sombria: 2,
   rara: 3,
-  sombria: 4,
+  'sombria-rara': 3,
   epica: 5,
+  'sombria-epica': 5,
   lendaria: 6,
   'lendaria-sombria': 6,
 }
@@ -77,6 +87,7 @@ const visualAutomatico: Partial<Record<RaridadeCondecoracao, [string, string]>> 
   comum: ['verde', ''],
   rara: ['azul', ''],
   epica: ['roxo', ''],
+  'sombria-epica': ['vermelho', ''],
   lendaria: ['amarelo', 'dourado'],
   'lendaria-sombria': ['vermelho', 'sangue'],
 }

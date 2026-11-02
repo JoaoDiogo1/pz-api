@@ -73,9 +73,9 @@ func calcularTrilhas(j *Jogador) {
 	}
 }
 
-// Especiais: medalhas que se ganham uma vez. As engraçadas não dão pontos.
+// Especiais: medalhas que se ganham uma vez, cada uma com o seu valor. As
+// engraçadas não dão pontos.
 const (
-	pontosEspecial        = 20.0
 	horasPrimeiroDiaRuim  = 24
 	mortesColecionador    = 5
 	horasOnlineImortal    = 20
@@ -93,34 +93,31 @@ const (
 
 type definicaoEspecial struct {
 	id, nome, icone, descricao string
-	engracada                  bool
+	pontos                     int // 0 = engraçada, só pela glória
 	obtida                     func(j *Jogador) bool
 }
 
 var especiais = []definicaoEspecial{
-	{"campeao", "Campeão", "🏆", "Terminar uma temporada em 1º lugar", false, func(j *Jogador) bool { return j.melhorPosicao == 1 }},
-	{"podio", "Pódio", "🥉", "Terminar uma temporada entre os 3 primeiros", false, func(j *Jogador) bool { return j.melhorPosicao >= 1 && j.melhorPosicao <= 3 }},
-	{"imortal", "Imortal", "🛡️", fmt.Sprintf("Nenhuma morte na temporada, com %dh online ou mais", horasOnlineImortal), false, func(j *Jogador) bool { return j.Mortes == 0 && j.HorasOnline >= horasOnlineImortal }},
-	{"louisville", "Turista em Louisville", "🏙️", "Pisar em Louisville, a cidade mais perigosa do mapa", false, func(j *Jogador) bool { return contem(j.Cidades, cidadeMaisPerigosa) }},
-	{"longe-de-casa", "Morreu longe de casa", "⚰️", "Morrer numa cidade diferente daquela em que a vida começou", false, func(j *Jogador) bool { return j.morreuLonge }},
-	{"coruja", "Coruja", "🦉", "Jogar entre meia-noite e 5h (horário de Brasília)", false, func(j *Jogador) bool { return j.coruja }},
-	{"maratonista", "Maratonista", "🏃", fmt.Sprintf("Uma sessão de %dh seguidas", horasMaratona), false, func(j *Jogador) bool { return j.MaiorSessaoMin >= horasMaratona*60 }},
-	{"esquadrao", "Esquadrão", "👥", fmt.Sprintf("Jogar %d min com pelo menos 3 amigos online junto", minutosEsquadrao), false, func(j *Jogador) bool { return j.esquadraoMin >= minutosEsquadrao }},
-	{"lobo-solitario", "Lobo solitário", "🐺", fmt.Sprintf("%dh sozinho no servidor", horasLoboSolitario), false, func(j *Jogador) bool { return j.sozinhoMin >= horasLoboSolitario*60 }},
-	{"pau-pra-toda-obra", "Pau pra toda obra", "🧰", fmt.Sprintf("Nível %d em %d habilidades diferentes", nivelPauPraTodaObra, habilidadesPauPraToda), false, func(j *Jogador) bool {
+	{"campeao", "Campeão", "🏆", "Terminar uma temporada em 1º lugar", 80, func(j *Jogador) bool { return j.melhorPosicao == 1 }},
+	{"podio", "Pódio", "🥉", "Terminar uma temporada entre os 3 primeiros", 40, func(j *Jogador) bool { return j.melhorPosicao >= 1 && j.melhorPosicao <= 3 }},
+	{"imortal", "Imortal", "🛡️", fmt.Sprintf("Nenhuma morte na temporada, com %dh online ou mais", horasOnlineImortal), 50, func(j *Jogador) bool { return j.Mortes == 0 && j.HorasOnline >= horasOnlineImortal }},
+	{"louisville", "Turista em Louisville", "🏙️", "Pisar em Louisville, a cidade mais perigosa do mapa", 20, func(j *Jogador) bool { return contem(j.Cidades, cidadeMaisPerigosa) }},
+	{"longe-de-casa", "Morreu longe de casa", "⚰️", "Morrer numa cidade diferente daquela em que a vida começou", 10, func(j *Jogador) bool { return j.morreuLonge }},
+	{"coruja", "Coruja", "🦉", "Jogar entre meia-noite e 5h (horário de Brasília)", 12, func(j *Jogador) bool { return j.coruja }},
+	{"maratonista", "Maratonista", "🏃", fmt.Sprintf("Uma sessão de %dh seguidas", horasMaratona), 18, func(j *Jogador) bool { return j.MaiorSessaoMin >= horasMaratona*60 }},
+	{"esquadrao", "Esquadrão", "👥", fmt.Sprintf("Jogar %d min com pelo menos 3 amigos online junto", minutosEsquadrao), 25, func(j *Jogador) bool { return j.esquadraoMin >= minutosEsquadrao }},
+	{"lobo-solitario", "Lobo solitário", "🐺", fmt.Sprintf("%dh sozinho no servidor", horasLoboSolitario), 15, func(j *Jogador) bool { return j.sozinhoMin >= horasLoboSolitario*60 }},
+	{"pau-pra-toda-obra", "Pau pra toda obra", "🧰", fmt.Sprintf("Nível %d em %d habilidades diferentes", nivelPauPraTodaObra, habilidadesPauPraToda), 30, func(j *Jogador) bool {
 		return contarHabilidades(j, nivelPauPraTodaObra) >= habilidadesPauPraToda
 	}},
-	{"primeiro-dia-ruim", "Primeiro dia ruim", "💀", fmt.Sprintf("Morrer antes de completar %dh de vida", horasPrimeiroDiaRuim), true, func(j *Jogador) bool { return j.morreuCedo }},
-	{"lapides", "Colecionador de lápides", "🪦", fmt.Sprintf("%d mortes na temporada", mortesColecionador), true, func(j *Jogador) bool { return j.Mortes >= mortesColecionador }},
+	{"primeiro-dia-ruim", "Primeiro dia ruim", "💀", fmt.Sprintf("Morrer antes de completar %dh de vida", horasPrimeiroDiaRuim), 0, func(j *Jogador) bool { return j.morreuCedo }},
+	{"lapides", "Colecionador de lápides", "🪦", fmt.Sprintf("%d mortes na temporada", mortesColecionador), 0, func(j *Jogador) bool { return j.Mortes >= mortesColecionador }},
 }
 
 func calcularEspeciais(j *Jogador) {
 	j.Especiais = make([]Conquista, 0, len(especiais))
 	for _, e := range especiais {
-		c := Conquista{ID: e.id, Nome: e.nome, Icone: e.icone, Descricao: e.descricao, Obtida: e.obtida(j)}
-		if !e.engracada {
-			c.Pontos = int(pontosEspecial)
-		}
+		c := Conquista{ID: e.id, Nome: e.nome, Icone: e.icone, Descricao: e.descricao, Obtida: e.obtida(j), Pontos: e.pontos}
 		j.Especiais = append(j.Especiais, c)
 	}
 }

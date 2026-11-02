@@ -208,7 +208,7 @@ export type Trilha = {
 }
 
 // Raridade das condecorações dadas pelo admin.
-export type RaridadeCondecoracao = 'comum' | 'rara' | 'epica' | 'lendaria' | 'zoeira' | 'sombria' | 'lendaria-sombria' | 'sombria-zoeira'
+export type RaridadeCondecoracao = 'comum' | 'rara' | 'epica' | 'lendaria' | 'zoeira' | 'sombria' | 'sombria-rara' | 'sombria-epica' | 'lendaria-sombria' | 'sombria-zoeira'
 
 // Condecoração heroica ou sombria na vitrine do jogador.
 export type Condecoracao = {
