@@ -97,7 +97,12 @@ local function dadosDaArma(p)
     local fogo = P.seguro(false, function()
         return item ~= nil and instanceof(item, "HandWeapon") and item:isRanged()
     end)
-    local nome = item and P.texto(P.seguro("", function() return item:getDisplayName() end), 40) or "mãos"
+    -- Textos escritos aqui ficam sem acento: o jogo grava o arquivo num
+    -- formato que estraga acentos do código do mod (os do jogo saem certos).
+    local nome = item and P.texto(P.seguro("", function() return item:getDisplayName() end), 40) or "sem arma"
+    if p:getVehicle() ~= nil then
+        nome = "carro"
+    end
     return fogo, nome
 end
 
@@ -254,7 +259,7 @@ end
 local function embrulhar(classe, depois)
     local C = _G[classe]
     if not C or not C.perform then
-        P.diag(DIAG, "sem-acao-" .. classe, "classe não existe nesta versão", 1)
+        P.diag(DIAG, "sem-acao-" .. classe, "classe nao existe nesta versao", 1)
         return
     end
     local original = C.perform
@@ -334,7 +339,7 @@ local function lerStats(p)
         if v ~= nil then
             saida[string.lower(nome)] = P.arredondar(v, 3)
         else
-            P.diag(DIAG, "stat-" .. nome, "não deu para ler", 1)
+            P.diag(DIAG, "stat-" .. nome, "nao deu para ler", 1)
         end
     end
     return saida

@@ -232,6 +232,7 @@ local function aoMorrerZumbiNoServidor(zumbi)
         corredor = string.find(string.lower(tostring(andar)), "sprint", 1, true) ~= nil,
         fogo = arma ~= nil and P.metodo(false, arma, "isRanged"),
         furtivo = P.metodo(false, matador, "isSneaking"),
+        carro = P.metodo(nil, matador, "getVehicle") ~= nil,
         x = math.floor(P.metodo(0, zumbi, "getX")),
         y = math.floor(P.metodo(0, zumbi, "getY")),
     })

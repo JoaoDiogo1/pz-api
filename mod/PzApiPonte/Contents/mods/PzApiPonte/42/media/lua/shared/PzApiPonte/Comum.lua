@@ -9,11 +9,11 @@ PzApiPonte = PzApiPonte or {}
 local P = PzApiPonte
 
 P.MODULO = "PzApiPonte"
-P.VERSAO = "0.1.2"
+P.VERSAO = "0.2.0"
 
 -- TESTE = true baixa os limites da tag (para ver funcionar no teste local).
 -- Antes de publicar na Workshop, volta para false.
-P.TESTE = true
+P.TESTE = false
 -- DIAGNOSTICO grava o que funcionou e o que não funcionou na API do jogo
 -- (pzapi_diag_*.txt). Fica ligado na primeira versão para calibrar.
 P.DIAGNOSTICO = true
