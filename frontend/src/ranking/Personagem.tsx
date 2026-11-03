@@ -50,17 +50,38 @@ const PARTES: Record<string, string> = {
   Foot_R: 'Pé dir.',
 }
 
-// O boneco: o lado direito do personagem fica à esquerda da tela (de frente).
-const BONECO: (string | null)[][] = [
-  [null, 'Head', null],
-  [null, 'Neck', null],
-  ['UpperArm_R', 'Torso_Upper', 'UpperArm_L'],
-  ['ForeArm_R', 'Torso_Lower', 'ForeArm_L'],
-  ['Hand_R', 'Groin', 'Hand_L'],
-  ['UpperLeg_R', null, 'UpperLeg_L'],
-  ['LowerLeg_R', null, 'LowerLeg_L'],
-  ['Foot_R', null, 'Foot_L'],
-]
+// Silhueta do personagem, de frente (o lado direito dele fica à esquerda da
+// tela, como na janela de saúde do jogo). Cada parte é uma forma do SVG.
+type Forma = { tipo: 'ret'; x: number; y: number; w: number; h: number; r: number; giro?: number } | { tipo: 'elipse'; cx: number; cy: number; rx: number; ry: number } | { tipo: 'caminho'; d: string }
+
+const SILHUETA: Record<string, Forma> = {
+  Head: { tipo: 'elipse', cx: 100, cy: 42, rx: 25, ry: 30 },
+  Neck: { tipo: 'ret', x: 89, y: 69, w: 22, h: 18, r: 5 },
+  Torso_Upper: { tipo: 'caminho', d: 'M66 90 Q100 81 134 90 Q141 94 140 104 L137 168 L63 168 L60 104 Q59 94 66 90 Z' },
+  Torso_Lower: { tipo: 'caminho', d: 'M63 171 L137 171 L134 230 L66 230 Z' },
+  Groin: { tipo: 'caminho', d: 'M67 233 L133 233 L120 266 L80 266 Z' },
+  UpperArm_R: { tipo: 'ret', x: 37, y: 94, w: 21, h: 84, r: 10, giro: 9 },
+  UpperArm_L: { tipo: 'ret', x: 142, y: 94, w: 21, h: 84, r: 10, giro: -9 },
+  ForeArm_R: { tipo: 'ret', x: 25, y: 182, w: 20, h: 78, r: 10, giro: 5 },
+  ForeArm_L: { tipo: 'ret', x: 155, y: 182, w: 20, h: 78, r: 10, giro: -5 },
+  Hand_R: { tipo: 'elipse', cx: 30, cy: 280, rx: 11, ry: 15 },
+  Hand_L: { tipo: 'elipse', cx: 170, cy: 280, rx: 11, ry: 15 },
+  UpperLeg_R: { tipo: 'ret', x: 71, y: 269, w: 27, h: 88, r: 12 },
+  UpperLeg_L: { tipo: 'ret', x: 102, y: 269, w: 27, h: 88, r: 12 },
+  LowerLeg_R: { tipo: 'ret', x: 73, y: 360, w: 23, h: 80, r: 10 },
+  LowerLeg_L: { tipo: 'ret', x: 104, y: 360, w: 23, h: 80, r: 10 },
+  Foot_R: { tipo: 'ret', x: 62, y: 442, w: 34, h: 16, r: 7 },
+  Foot_L: { tipo: 'ret', x: 104, y: 442, w: 34, h: 16, r: 7 },
+}
+
+function desenhar(forma: Forma, props: { fill: string; stroke: string }) {
+  const comum = { ...props, strokeWidth: 2 }
+  if (forma.tipo === 'elipse') return <ellipse cx={forma.cx} cy={forma.cy} rx={forma.rx} ry={forma.ry} {...comum} />
+  if (forma.tipo === 'caminho') return <path d={forma.d} {...comum} />
+  const cx = forma.x + forma.w / 2
+  const cy = forma.y + forma.h / 2
+  return <rect x={forma.x} y={forma.y} width={forma.w} height={forma.h} rx={forma.r} transform={forma.giro ? `rotate(${forma.giro} ${cx} ${cy})` : undefined} {...comum} />
+}
 
 const ESTADOS: { chave: string; nome: string; ruim: 'alto' | 'baixo' }[] = [
   { chave: 'hunger', nome: 'Fome', ruim: 'alto' },
@@ -208,49 +229,113 @@ function Estado({ ficha: f, tracos }: { ficha: FichaPersonagem; tracos: string[]
 
 function problemas(p: ParteDoCorpo): string[] {
   const l: string[] = []
-  if (p.mordida) l.push('🦷 mordida')
-  if (p.sangrando) l.push('🩸 sangrando')
+  if (p.mordida) l.push('mordida')
+  if (p.sangrando) l.push('sangrando')
   if (p.ferida_funda) l.push('ferida funda')
   if (p.corte) l.push('corte')
   if (p.arranhao) l.push('arranhão')
-  if (p.fratura) l.push('🦴 fratura')
-  if (p.queimadura) l.push('🔥 queimadura')
+  if (p.fratura) l.push('fratura')
+  if (p.queimadura) l.push('queimadura')
   if (p.bala) l.push('bala alojada')
   if (p.vidro) l.push('vidro')
-  if (p.infeccao) l.push('☣️ infecção')
+  if (p.infeccao) l.push('infecção')
   return l
 }
 
-function corDaParte(p: ParteDoCorpo): string {
-  if (p.mordida || p.infeccao) return 'border-red-600 bg-red-950/80 text-red-100'
-  if (p.sangrando || p.ferida_funda || p.fratura) return 'border-orange-600 bg-orange-950/70 text-orange-100'
-  if (p.arranhao || p.corte || p.queimadura || p.bala || p.vidro) return 'border-amber-600 bg-amber-950/60 text-amber-100'
-  if (p.curativo) return 'border-sky-700 bg-sky-950/60 text-sky-100'
-  return 'border-emerald-800 bg-emerald-950/40 text-emerald-200'
+// Cores do boneco: [preenchimento, contorno].
+const COR = {
+  ok: ['#14532d', '#22c55e'],
+  curativo: ['#0c4a6e', '#38bdf8'],
+  leve: ['#713f12', '#facc15'],
+  grave: ['#7c2d12', '#f97316'],
+  mordida: ['#450a0a', '#dc2626'],
+} as const
+
+// Mordida/infecção aparece sempre; o resto, com curativo, fica azul (como no jogo).
+function corDaParte(p: ParteDoCorpo): readonly [string, string] {
+  if (p.mordida || p.infeccao) return COR.mordida
+  if (p.curativo) return COR.curativo
+  if (p.sangrando || p.ferida_funda || p.fratura) return COR.grave
+  if (p.arranhao || p.corte || p.queimadura || p.bala || p.vidro) return COR.leve
+  return COR.ok
 }
 
+// corDaProtecao: quanto mais protegido, mais verde.
+function corDaProtecao(v: number): [string, string] {
+  if (v >= 60) return ['#065f46', '#34d399']
+  if (v >= 30) return ['#365314', '#a3e635']
+  if (v > 0) return ['#422006', '#facc15']
+  return ['#27272a', '#52525b']
+}
+
+type Visao = 'ferimentos' | 'mordida' | 'arranhao'
+
 function Saude({ ficha: f }: { ficha: FichaPersonagem }) {
+  const [visao, setVisao] = useState<Visao>('ferimentos')
   const porNome = new Map(f.corpo.map((p) => [p.parte, p]))
   const feridas = f.corpo.filter((p) => problemas(p).length > 0 || p.curativo)
+  const protegidas = f.corpo.filter((p) => p.protecao_mordida > 0 || p.protecao_arranhao > 0)
+  const legenda =
+    visao === 'ferimentos'
+      ? [
+          [COR.ok, 'sem ferimento'],
+          [COR.curativo, 'com curativo'],
+          [COR.leve, 'arranhão / corte'],
+          [COR.grave, 'sangrando / fratura'],
+          [COR.mordida, 'mordida / infecção'],
+        ]
+      : [
+          [corDaProtecao(0), 'sem proteção'],
+          [corDaProtecao(10), 'até 29%'],
+          [corDaProtecao(40), '30% a 59%'],
+          [corDaProtecao(70), '60% ou mais'],
+        ]
   return (
-    <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
-      <div className="grid grid-cols-3 gap-1" aria-label="Boneco com as partes do corpo">
-        {BONECO.flat().map((id, i) => {
-          const p = id ? porNome.get(id) : undefined
-          if (!id || !p) return <span key={i} />
-          return (
-            <span
-              key={id}
-              title={`${PARTES[id] ?? id}: ${problemas(p).join(', ') || 'ok'}${p.curativo ? ' · com curativo' : ''}`}
-              className={`flex h-9 items-center justify-center rounded-md border text-[10px] leading-tight ${corDaParte(p)}`}
-            >
-              {PARTES[id] ?? id}
-              {p.curativo && ' 🩹'}
-            </span>
-          )
-        })}
+    <div className="grid gap-5 md:grid-cols-[15rem_1fr]">
+      <div>
+        <div className="mb-2 flex flex-wrap gap-1">
+          {(
+            [
+              ['ferimentos', 'Ferimentos'],
+              ['mordida', 'Proteção: mordida'],
+              ['arranhao', 'Proteção: arranhão'],
+            ] as const
+          ).map(([id, nome]) => (
+            <button key={id} onClick={() => setVisao(id)} className={`rounded-md px-2 py-1 text-[11px] ${visao === id ? 'bg-violet-600 text-white' : 'bg-zinc-800 text-zinc-300'}`}>
+              {nome}
+            </button>
+          ))}
+        </div>
+        <svg viewBox="0 0 200 470" className="mx-auto h-96 w-auto" role="img" aria-label="Silhueta do personagem com as partes do corpo">
+          <text x="18" y="70" fill="#71717a" fontSize="11">direita</text>
+          <text x="140" y="70" fill="#71717a" fontSize="11">esquerda</text>
+          {Object.entries(SILHUETA).map(([id, forma]) => {
+            const p = porNome.get(id)
+            if (!p) return null
+            const [fill, stroke] =
+              visao === 'ferimentos' ? corDaParte(p) : corDaProtecao(visao === 'mordida' ? p.protecao_mordida : p.protecao_arranhao)
+            const texto =
+              visao === 'ferimentos'
+                ? `${problemas(p).join(', ') || 'ok'}${p.curativo ? ' · com curativo' : ''}`
+                : `proteção contra ${visao === 'mordida' ? 'mordida' : 'arranhão'}: ${visao === 'mordida' ? p.protecao_mordida : p.protecao_arranhao}%`
+            return (
+              <g key={id} className="cursor-help transition-opacity hover:opacity-80">
+                <title>{`${PARTES[id] ?? id}: ${texto}`}</title>
+                {desenhar(forma, { fill, stroke })}
+              </g>
+            )
+          })}
+        </svg>
+        <ul className="mt-2 space-y-0.5 text-[11px] text-zinc-400">
+          {legenda.map(([cor, nome]) => (
+            <li key={nome as string} className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm border" style={{ background: (cor as readonly string[])[0], borderColor: (cor as readonly string[])[1] }} />
+              {nome as string}
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-4">
         <p className="text-sm text-zinc-300">
           Saúde geral <strong>{Math.round(f.saude)}%</strong>
           {f.infectado ? <span className="text-red-300"> · infectado</span> : ''}
@@ -262,7 +347,7 @@ function Saude({ ficha: f }: { ficha: FichaPersonagem }) {
             {feridas.map((p) => (
               <li key={p.parte} className="rounded-lg bg-zinc-800/60 px-3 py-1.5">
                 <strong>{PARTES[p.parte] ?? p.parte}</strong>: {problemas(p).join(', ') || 'só o curativo'}
-                {p.curativo && <span className="text-sky-300"> · 🩹 {p.curativo_sujo ? 'curativo sujo, troque' : 'com curativo'}</span>}
+                {p.curativo && <span className="text-sky-300"> · {p.curativo_sujo ? 'curativo sujo, troque' : 'com curativo'}</span>}
                 {p.tala && <span className="text-zinc-400"> · tala</span>}
                 {p.pontos && <span className="text-zinc-400"> · pontos</span>}
               </li>
@@ -271,18 +356,33 @@ function Saude({ ficha: f }: { ficha: FichaPersonagem }) {
         )}
         <div>
           <Titulo>Proteção das roupas</Titulo>
-          <ul className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-3">
-            {f.corpo
-              .filter((p) => p.protecao_mordida > 0 || p.protecao_arranhao > 0)
-              .map((p) => (
-                <li key={p.parte} className="rounded-md bg-zinc-800/60 px-2 py-1">
-                  {PARTES[p.parte] ?? p.parte}: 🦷 {p.protecao_mordida}% · 🩹 {p.protecao_arranhao}%
+          {protegidas.length === 0 ? (
+            <p className="text-xs text-zinc-500">Nenhuma roupa protegendo contra mordida ou arranhão.</p>
+          ) : (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {protegidas.map((p) => (
+                <li key={p.parte} className="rounded-lg bg-zinc-800/60 px-3 py-2 text-xs">
+                  <p className="mb-1 font-medium text-zinc-200">{PARTES[p.parte] ?? p.parte}</p>
+                  <BarraProtecao rotulo="Mordida" valor={p.protecao_mordida} />
+                  <BarraProtecao rotulo="Arranhão" valor={p.protecao_arranhao} />
                 </li>
               ))}
-          </ul>
-          {f.corpo.every((p) => p.protecao_mordida === 0 && p.protecao_arranhao === 0) && <p className="text-xs text-zinc-500">Nenhuma roupa protegendo contra mordida ou arranhão.</p>}
+            </ul>
+          )}
         </div>
       </div>
+    </div>
+  )
+}
+
+function BarraProtecao({ rotulo, valor }: { rotulo: string; valor: number }) {
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <span className="w-16 shrink-0 text-zinc-400">{rotulo}</span>
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-700">
+        <span className="block h-full rounded-full" style={{ width: `${Math.min(100, valor)}%`, background: corDaProtecao(valor)[1] }} />
+      </span>
+      <span className="w-9 text-right tabular-nums text-zinc-300">{valor}%</span>
     </div>
   )
 }

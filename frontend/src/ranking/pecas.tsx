@@ -78,21 +78,21 @@ export function CartaoCondecoracao({ item, children, compacto = false }: { item:
   const r = item.raridade ?? 'comum'
   const e = estiloRaridade[r]
   return (
-    <div className={`relative rounded-xl border-[1.5px] p-3 ${e.cartao}`}>
+    <div className={`relative flex h-full flex-col rounded-xl border-[1.5px] p-3 ${e.cartao}`}>
       {item.pontos > 0 && <span className={`absolute top-2.5 right-3 text-xs font-bold ${e.titulo}`}>+{item.pontos}</span>}
       <span className={compacto ? 'text-2xl' : 'text-3xl'} aria-hidden="true">
         {item.icone}
       </span>
       <p className={`mt-1 font-semibold ${e.titulo}`}>{item.nome}</p>
-      {!compacto && <p className="mt-0.5 text-xs leading-snug text-zinc-400">{item.descricao}</p>}
-      <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${e.etiqueta}`}>
+      {!compacto && <p className="mt-0.5 min-h-[2.5rem] text-xs leading-snug text-zinc-400">{item.descricao}</p>}
+      <span className={`mt-1.5 inline-block self-start rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${e.etiqueta}`}>
         {nomeRaridade[r]}
         {item.motivo && !item.automatica && ' · motivo obrigatório'}
       </span>
       {!compacto && (
         <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">{item.automatica ? `⚙️ Automática: ${item.automatica}` : '🎖️ Só o admin dá'}</p>
       )}
-      {children}
+      {children && <div className="mt-auto">{children}</div>}
     </div>
   )
 }

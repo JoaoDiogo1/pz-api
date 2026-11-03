@@ -44,11 +44,11 @@ function Condecoracoes() {
           ]}
         />
       </div>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="mt-3 grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {itens.map((item: ItemCatalogo) => {
           const lista = donos.get(item.id) ?? []
           return (
-            <li key={item.id}>
+            <li key={item.id} className="h-full">
               <CartaoCondecoracao item={item}>
                 <div className="mt-2 border-t border-white/10 pt-2 text-xs">
                   {lista.length === 0 ? (
