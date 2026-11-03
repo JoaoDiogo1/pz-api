@@ -3,5 +3,5 @@ id=PzApiPonte
 description=Liga o servidor ao painel pz-api: conta mortes (zumbis, corredores, NPCs, jogadores), curativos, consertos e mostra a ficha do personagem no painel. Também põe a tag de perigo acima do nome. Só lê o personagem; não muda o jogo.
 poster=poster.png
 icon=icon.png
-modversion=0.1.1
+modversion=0.1.2
 versionMin=42.13.0

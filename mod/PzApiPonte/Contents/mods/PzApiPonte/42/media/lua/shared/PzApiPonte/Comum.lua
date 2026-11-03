@@ -9,7 +9,7 @@ PzApiPonte = PzApiPonte or {}
 local P = PzApiPonte
 
 P.MODULO = "PzApiPonte"
-P.VERSAO = "0.1.1"
+P.VERSAO = "0.1.2"
 
 -- TESTE = true baixa os limites da tag (para ver funcionar no teste local).
 -- Antes de publicar na Workshop, volta para false.

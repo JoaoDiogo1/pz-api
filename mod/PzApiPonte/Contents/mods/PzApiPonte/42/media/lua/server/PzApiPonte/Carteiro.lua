@@ -182,9 +182,8 @@ local function aoComando(modulo, comando, jogador, args)
         end
         recebidos.evento = recebidos.evento + 1
         gravarEvento(nome, args)
-        if tipo == "morte" and args.alvo == "npc" then
-            mudarPerigo(jogador, nome, 1)
-        elseif tipo == "morte" and args.alvo == "jogador" then
+        -- NPC conta pelo servidor (morte_srv); aqui só jogador e a própria morte.
+        if tipo == "morte" and args.alvo == "jogador" then
             mudarPerigo(jogador, nome, 3)
         elseif tipo == "morreu" then
             mudarPerigo(jogador, nome, 0, true)
@@ -200,22 +199,45 @@ local function aoComando(modulo, comando, jogador, args)
     end
 end
 
--- ---------------------------------------------------------------- diagnóstico do lado do servidor
--- Responde se o servidor também enxerga as mortes de zumbis (e quem matou).
+-- ---------------------------------------------------------------- mortes vistas pelo servidor
+-- O servidor também sabe quem matou cada zumbi (testado na 42.21). Essa é a
+-- contagem oficial: não depende do jogo do jogador nem do contador do jogo
+-- (que no multiplayer conta a mais). O repórter manda só os detalhes.
 local zumbisVistos = 0
 local function aoMorrerZumbiNoServidor(zumbi)
     zumbisVistos = zumbisVistos + 1
-    if zumbisVistos > 15 then
+    local matador = P.seguro(nil, function() return zumbi:getAttackedBy() end)
+    local md = P.seguro({}, function() return zumbi:getModData() end)
+    local npc = md.ProjectALifeOwned == true
+    if zumbisVistos <= 15 then
+        P.diag(DIAG, "zumbi-servidor-" .. zumbisVistos, P.json({
+            matador = P.texto(matador, 60),
+            modData = P.chavesDe(md, 40),
+            roupa = P.metodo("?", zumbi, "getOutfitName"),
+            npcALife = npc,
+        }), 1)
+    end
+    if not matador or not P.seguro(false, function() return instanceof(matador, "IsoPlayer") end) then
         return
     end
-    local matador = P.seguro(nil, function() return zumbi:getAttackedBy() end)
-    P.diag(DIAG, "zumbi-servidor-" .. zumbisVistos, P.json({
-        matador = P.texto(matador, 60),
-        matadorNome = matador and P.seguro("?", function() return matador:getUsername() end) or "",
-        modData = P.chavesDe(P.seguro({}, function() return zumbi:getModData() end), 40),
-        roupa = P.metodo("?", zumbi, "getOutfitName"),
-        npcALife = P.seguro(false, function() return zumbi:getModData().ProjectALifeOwned == true end),
-    }), 1)
+    local nome = P.texto(P.metodo("", matador, "getUsername"), 40)
+    if nome == "" then
+        return
+    end
+    local arma = P.metodo(nil, matador, "getPrimaryHandItem")
+    local andar = P.metodo("", zumbi, "getVariableString", "zombieWalkType")
+    gravarEvento(nome, {
+        tipo = "morte_srv",
+        alvo = npc and "npc" or "zumbi",
+        corredor = string.find(string.lower(tostring(andar)), "sprint", 1, true) ~= nil,
+        fogo = arma ~= nil and P.metodo(false, arma, "isRanged"),
+        furtivo = P.metodo(false, matador, "isSneaking"),
+        x = math.floor(P.metodo(0, zumbi, "getX")),
+        y = math.floor(P.metodo(0, zumbi, "getY")),
+    })
+    if npc then
+        mudarPerigo(matador, nome, 1)
+    end
 end
 
 local ultimoResumo = 0
