@@ -21,6 +21,7 @@ local ultimaGravacaoFotos = 0
 local enviadosNoMinuto = {}
 local minutoAtual = 0
 local recebidos = { foto = 0, evento = 0, oi = 0, descartados = 0 }
+local ultimaEntrada = {}
 
 local TIPOS_DE_EVENTO = {
     morte = true,
@@ -100,8 +101,9 @@ local function tagDe(nome)
     return { texto = "", perigo = perigo }
 end
 
-local function enviarTag(jogador, nome)
+local function enviarTag(jogador, nome, respostaDoOi)
     local tag = tagDe(nome)
+    tag.oi = respostaDoOi == true
     pcall(function()
         if tag.texto ~= "" then
             jogador:setTagPrefix(tag.texto)
@@ -189,8 +191,12 @@ local function aoComando(modulo, comando, jogador, args)
         end
     elseif comando == "oi" then
         recebidos.oi = recebidos.oi + 1
-        gravarEvento(nome, { tipo = "entrou", versao = P.texto(args.versao, 20) })
-        enviarTag(jogador, nome)
+        local agora = P.agoraMs()
+        if not ultimaEntrada[nome] or agora - ultimaEntrada[nome] > 300000 then
+            ultimaEntrada[nome] = agora
+            gravarEvento(nome, { tipo = "entrou", versao = P.texto(args.versao, 20) })
+        end
+        enviarTag(jogador, nome, true)
     end
 end
 
@@ -207,7 +213,8 @@ local function aoMorrerZumbiNoServidor(zumbi)
         matador = P.texto(matador, 60),
         matadorNome = matador and P.seguro("?", function() return matador:getUsername() end) or "",
         modData = P.chavesDe(P.seguro({}, function() return zumbi:getModData() end), 40),
-        roupa = P.seguro("?", function() return zumbi:getOutfitName() end),
+        roupa = P.metodo("?", zumbi, "getOutfitName"),
+        npcALife = P.seguro(false, function() return zumbi:getModData().ProjectALifeOwned == true end),
     }), 1)
 end
 

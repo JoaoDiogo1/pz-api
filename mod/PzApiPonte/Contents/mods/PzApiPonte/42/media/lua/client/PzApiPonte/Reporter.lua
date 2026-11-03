@@ -64,14 +64,14 @@ local function naBaseDoGrupo(p, quadrado)
         if not base then
             return false
         end
-        return base:playerAllowed(p)
+        return P.metodo(false, base, "playerAllowed", p)
     end)
 end
 
 -- ---------------------------------------------------------------- luz e noite
 local function itemComLuz(item)
     return P.seguro(false, function()
-        return item ~= nil and item:isEmittingLight()
+        return item ~= nil and P.metodo(false, item, "isEmittingLight")
     end)
 end
 
@@ -111,11 +111,16 @@ end
 -- ---------------------------------------------------------------- zumbis e NPCs
 -- Como o A-Life marca um NPC ainda é desconhecido: o diagnóstico grava as
 -- chaves do ModData e a roupa dos primeiros mortos para descobrir.
+-- O A-Life marca o corpo do NPC (um zumbi por baixo) com
+-- getModData().ProjectALifeOwned == true (descrição oficial do mod).
 local PISTAS_NPC = { "alife", "a_life", "npc", "bandit", "survivor", "brain", "faction" }
 
 local function ehNPC(zumbi)
     return P.seguro(false, function()
         local md = zumbi:getModData()
+        if md.ProjectALifeOwned == true then
+            return true
+        end
         for k, _ in pairs(md) do
             local chave = string.lower(tostring(k))
             for _, pista in ipairs(PISTAS_NPC) do
@@ -128,12 +133,10 @@ local function ehNPC(zumbi)
     end)
 end
 
+-- Na 42.21 o jeito de andar vem em zombieWalkType: "slow1".."slow3",
+-- "1".."5" (andam) e "sprint1".."sprint5" (corredores).
 local function ehCorredor(zumbi)
-    local r = P.seguro(nil, function() return zumbi:isSprinter() end)
-    if r ~= nil then
-        return r
-    end
-    local andar = P.seguro("", function() return zumbi:getVariableString("zombieWalkType") end)
+    local andar = P.metodo("", zumbi, "getVariableString", "zombieWalkType")
     return string.find(string.lower(tostring(andar)), "sprint", 1, true) ~= nil
 end
 
@@ -145,11 +148,11 @@ local function diagnosticarZumbi(zumbi, matador)
     local md = P.seguro({}, function() return zumbi:getModData() end)
     P.diag(DIAG, "zumbi-" .. zumbisDiagnosticados, P.json({
         classe = P.texto(zumbi, 60),
-        roupa = P.seguro("?", function() return zumbi:getOutfitName() end),
+        roupa = P.metodo("?", zumbi, "getOutfitName"),
         modData = P.chavesDe(md, 40),
         ehNPC = ehNPC(zumbi),
-        sprinter = P.seguro("erro", function() return tostring(zumbi:isSprinter()) end),
-        walkType = P.seguro("erro", function() return zumbi:getVariableString("zombieWalkType") end),
+        corredor = ehCorredor(zumbi),
+        walkType = P.metodo("?", zumbi, "getVariableString", "zombieWalkType"),
         matador = P.texto(matador, 60),
     }), 1)
 end
@@ -300,9 +303,9 @@ local function aoGuardar(acao)
     if not p or acao.character ~= p or not acao.destContainer or not acao.item then
         return
     end
-    local categoria = P.seguro("", function() return acao.item:getDisplayCategory() end)
+    local categoria = P.metodo("", acao.item, "getDisplayCategory")
     if not CATEGORIAS_DO_GRUPO[categoria] then
-        categoria = P.seguro("", function() return acao.item:getCategory() end)
+        categoria = P.metodo("", acao.item, "getCategory")
         if not CATEGORIAS_DO_GRUPO[categoria] then
             return
         end
@@ -326,7 +329,7 @@ local function lerStats(p)
     for _, nome in ipairs(STATS) do
         local v = P.seguro(nil, function() return s:get(CharacterStat[nome]) end)
         if v == nil and STATS_ANTIGOS[nome] then
-            v = P.seguro(nil, function() return s[STATS_ANTIGOS[nome]](s) end)
+            v = P.metodo(nil, s, STATS_ANTIGOS[nome])
         end
         if v ~= nil then
             saida[string.lower(nome)] = P.arredondar(v, 3)
@@ -337,34 +340,81 @@ local function lerStats(p)
     return saida
 end
 
+-- Traços: a 42.13 mudou o sistema e o jeito de listar ainda não está
+-- documentado. Tenta, em ordem: um método de lista no CharacterTraits, o
+-- registro CharacterTrait.REGISTRY com hasTrait, e o jeito antigo (B41).
+-- O que funcionar fica guardado e vai para o diagnóstico.
+local jeitoTracos = nil
+
+local function adicionarLista(lista, javaLista)
+    local n = P.metodo(0, javaLista, "size")
+    for i = 0, n - 1 do
+        local t = P.metodo(nil, javaLista, "get", i)
+        if t ~= nil then
+            lista[#lista + 1] = P.texto(t, 50)
+        end
+    end
+end
+
+local function tracosPeloRegistro(p, lista)
+    local reg = P.seguro(nil, function() return CharacterTrait.REGISTRY end)
+    local valores = P.metodo(nil, reg, "values")
+    local it = P.metodo(nil, valores, "iterator")
+    if not it or not P.temMetodo(p, "hasTrait") then
+        return
+    end
+    while P.metodo(false, it, "hasNext") do
+        local t = P.metodo(nil, it, "next")
+        if t ~= nil and P.metodo(false, p, "hasTrait", t) then
+            lista[#lista + 1] = P.texto(t, 50)
+        end
+    end
+end
+
 local function lerTracos(p)
     local lista = {}
-    local ok = pcall(function()
-        local ct = p:getCharacterTraits()
-        local conhecidos = ct:getKnownTraits()
-        for i = 0, conhecidos:size() - 1 do
-            lista[#lista + 1] = P.texto(conhecidos:get(i), 50)
-        end
-    end)
-    if not ok or #lista == 0 then
-        pcall(function()
-            local antigos = p:getTraits()
-            for i = 0, antigos:size() - 1 do
-                lista[#lista + 1] = P.texto(antigos:get(i), 50)
+    local ct = P.metodo(nil, p, "getCharacterTraits")
+    if jeitoTracos == nil or string.sub(jeitoTracos, 1, 3) == "ct:" then
+        for _, nome in ipairs({ "getKnownTraits", "getTraits", "getAll", "getList" }) do
+            if jeitoTracos == nil or jeitoTracos == "ct:" .. nome then
+                local l = P.metodo(nil, ct, nome)
+                if l ~= nil and P.temMetodo(l, "size") then
+                    adicionarLista(lista, l)
+                    if #lista > 0 then
+                        jeitoTracos = "ct:" .. nome
+                        return lista
+                    end
+                end
             end
-        end)
+        end
     end
-    if #lista == 0 then
-        P.diag(DIAG, "tracos", "nenhum jeito de ler os traços funcionou", 1)
+    if jeitoTracos == nil or jeitoTracos == "registro" then
+        tracosPeloRegistro(p, lista)
+        if #lista > 0 then
+            jeitoTracos = "registro"
+            return lista
+        end
     end
+    if jeitoTracos == nil or jeitoTracos == "b41" then
+        local l = P.metodo(nil, p, "getTraits")
+        if l ~= nil then
+            adicionarLista(lista, l)
+            if #lista > 0 then
+                jeitoTracos = "b41"
+                return lista
+            end
+        end
+    end
+    P.diag(DIAG, "tracos", "nenhum jeito funcionou; CharacterTraits=" .. P.texto(ct, 120)
+        .. " CharacterTrait=" .. tostring(CharacterTrait ~= nil), 1)
     return lista
 end
 
 local function lerProfissao(p)
     local d = p:getDescriptor()
-    local prof = P.seguro(nil, function() return d:getCharacterProfession() end)
+    local prof = P.metodo(nil, d, "getCharacterProfession")
     if prof == nil then
-        prof = P.seguro("", function() return d:getProfession() end)
+        prof = P.metodo("", d, "getProfession")
     end
     return P.texto(prof, 50)
 end
@@ -380,7 +430,7 @@ local function lerHabilidades(p)
             if pai and paiId ~= "None" and paiId ~= "" then
                 local nivel = p:getPerkLevel(perk)
                 local xp = P.seguro(0, function() return p:getXp():getXP(perk) end)
-                local proximo = P.seguro(0, function() return perk:getTotalXpForLevel(nivel + 1) end)
+                local proximo = P.metodo(0, perk, "getTotalXpForLevel", nivel + 1)
                 lista[#lista + 1] = {
                     id = P.texto(perk:getId(), 40),
                     nome = P.texto(P.seguro(perk:getId(), function() return perk:getName() end), 40),
@@ -418,7 +468,7 @@ local function lerCorpo(p)
                 fratura = P.seguro(0, function() return parte:getFractureTime() end) > 0,
                 tala = P.seguro(false, function() return parte:isSplint() end),
                 curativo = P.seguro(false, function() return parte:bandaged() end),
-                curativo_sujo = P.seguro(false, function() return parte:isBandageDirty() end),
+                curativo_sujo = P.seguro(false, function() return parte:bandaged() end) and P.metodo(false, parte, "isBandageDirty"),
                 pontos = P.seguro(false, function() return parte:stitched() end),
                 queimadura = P.seguro(0, function() return parte:getBurnTime() end) > 0,
                 bala = P.seguro(false, function() return parte:haveBullet() end),
@@ -482,7 +532,7 @@ local function montarFoto(p)
         tracos = lerTracos(p),
         horas_vivo = P.arredondar(P.seguro(0, function() return p:getHoursSurvived() end), 1),
         zumbis = P.seguro(0, function() return p:getZombieKills() end),
-        sobreviventes = P.seguro(0, function() return p:getSurvivorKills() end),
+        sobreviventes = P.metodo(0, p, "getSurvivorKills"),
         saude = P.arredondar(P.seguro(100, function() return bd:getOverallBodyHealth() end), 0),
         infectado = P.seguro(false, function() return bd:IsInfected() end),
         peso = P.arredondar(P.seguro(0, function() return p:getNutrition():getWeight() end), 1),
@@ -519,6 +569,9 @@ local function passageirosAmigos(veiculo, p)
 end
 
 local ultimoTique = 0
+local oiConfirmado = false
+local tentativasOi = 0
+local proximoOi = 0
 local function aoTique()
     local agora = P.agoraMs()
     if agora - ultimoTique < 1000 then
@@ -528,6 +581,15 @@ local function aoTique()
     local p = jogador()
     if not p then
         return
+    end
+
+    -- "Oi" ao servidor: registra a entrada e pede a tag. Logo ao entrar a
+    -- conexão pode ainda não estar pronta, então repete a cada 20 s até o
+    -- servidor responder (no máximo 10 vezes).
+    if not oiConfirmado and tentativasOi < 10 and agora >= proximoOi then
+        tentativasOi = tentativasOi + 1
+        proximoOi = agora + 20000
+        pcall(enviar, "oi", { versao = P.VERSAO, tentativa = tentativasOi })
     end
 
     -- Carro: metros dirigidos com 2+ amigos e motor destruído na batida.
@@ -544,7 +606,7 @@ local function aoTique()
         end
         local motor = P.seguro(nil, function() return veiculo:getPartById("Engine"):getCondition() end)
         if carroAnterior.id == id and carroAnterior.motor and carroAnterior.motor > 0 and motor == 0 then
-            evento("carro_destruido", { carro = P.texto(P.seguro("", function() return veiculo:getScriptName() end), 50) })
+            evento("carro_destruido", { carro = P.texto(P.metodo("", veiculo, "getScriptName"), 50) })
         end
         carroAnterior = { id = id, x = x, y = y, motor = motor }
     else
@@ -594,6 +656,9 @@ local function aoComandoDoServidor(modulo, comando, args)
         return
     end
     if comando == "tag" then
+        if type(args) == "table" and args.oi then
+            oiConfirmado = true
+        end
         aplicarTag(args)
     end
 end
@@ -614,6 +679,7 @@ local function diagnosticarInicio()
         modDataJogador = P.chavesDe(P.seguro({}, function() return p:getModData() end), 40),
         profissao = lerProfissao(p),
         tracos = lerTracos(p),
+        jeitoTracos = jeitoTracos or "nenhum",
     }), 1)
 end
 
@@ -626,7 +692,7 @@ local function aoIniciar()
     end
     embrulhar("ISInventoryTransferAction", aoGuardar)
     pcall(diagnosticarInicio)
-    enviar("oi", { versao = P.VERSAO })
+    proximoOi = P.agoraMs() + 10000 -- primeiro "oi" 10 s depois de entrar
     ultimaFoto = P.agoraMs() - P.INTERVALO_FOTO_MS + 15000 -- primeira foto 15 s depois de entrar
 end
 

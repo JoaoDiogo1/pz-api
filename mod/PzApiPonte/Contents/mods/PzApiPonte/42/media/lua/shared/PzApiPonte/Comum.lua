@@ -9,7 +9,7 @@ PzApiPonte = PzApiPonte or {}
 local P = PzApiPonte
 
 P.MODULO = "PzApiPonte"
-P.VERSAO = "0.1.0"
+P.VERSAO = "0.1.1"
 
 -- TESTE = true baixa os limites da tag (para ver funcionar no teste local).
 -- Antes de publicar na Workshop, volta para false.
@@ -59,6 +59,32 @@ function P.seguro(padrao, f, ...)
         return r
     end
     return padrao
+end
+
+-- metodo chama obj:nome(...) só se o método existir nesta versão do jogo.
+-- (Chamar um método que não existe, mesmo dentro de pcall, vira erro no canto
+-- da tela; olhar antes evita isso.)
+function P.metodo(padrao, obj, nome, ...)
+    if obj == nil then
+        return padrao
+    end
+    local ok, f = pcall(function() return obj[nome] end)
+    if not ok or f == nil then
+        return padrao
+    end
+    local ok2, r = pcall(f, obj, ...)
+    if ok2 and r ~= nil then
+        return r
+    end
+    return padrao
+end
+
+function P.temMetodo(obj, nome)
+    if obj == nil then
+        return false
+    end
+    local ok, f = pcall(function() return obj[nome] end)
+    return ok and f ~= nil
 end
 
 -- agoraMs: hora real em milissegundos.
