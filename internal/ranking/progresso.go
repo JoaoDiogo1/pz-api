@@ -112,11 +112,15 @@ func calcularPontos(j *Jogador) {
 	somar(fmt.Sprintf("%d medalha(s) especial(is)", especiais), pontosEspeciais)
 	somar(fmt.Sprintf("%d cidade(s) visitada(s)", len(j.Cidades)), float64(len(j.Cidades))*pontosPorCidade)
 	somar(fmt.Sprintf("%d desafio(s) da semana", j.DesafiosCumpridos), float64(j.DesafiosCumpridos)*pontosPorDesafio)
+	if j.Abates != nil {
+		total := j.Abates.Zumbis + j.Abates.NPCs
+		somar(fmt.Sprintf("%d abate(s) (zumbis e NPCs)", total), j.pontosAbates)
+	}
 	pontosCondecoracoes := 0
 	for _, c := range j.Condecoracoes {
 		pontosCondecoracoes += c.Pontos
 	}
-	somar(fmt.Sprintf("%d condecoração(ões) do admin", len(j.Condecoracoes)), float64(pontosCondecoracoes))
+	somar(fmt.Sprintf("%d condecoração(ões)", len(j.Condecoracoes)), float64(pontosCondecoracoes))
 	if soma < 0 {
 		soma = 0
 	}
@@ -237,6 +241,8 @@ func regrasDePontos() []string {
 		"Medalhas especiais: " + faixaDePontos(func(it ItemCatalogo) bool { return it.Grupo == GrupoEspecial }) + ", conforme a medalha (as engraçadas não valem pontos)",
 		n(pontosPorCidade) + " por cidade visitada",
 		n(pontosPorDesafio) + " por desafio da semana cumprido",
+		fmt.Sprintf("Abates (com o mod PZ API Ponte, contados pelo servidor): zumbi %s no corpo a corpo e %s com arma de fogo ou carro, %s a mais se for corredor; NPC %s no corpo a corpo e %s de outro jeito",
+			n(pontosZumbiCorpo), n(pontosZumbiOutro), n(pontosCorredor), n(pontosNPCCorpo), n(pontosNPCOutro)),
 		fmt.Sprintf("Condecorações do admin (heroicas e sombrias), cada uma com o seu valor: comum %s, rara %s, épica %s, lendárias (Medalha de Honra e Marca do Ceifador) %s; zoeira não vale pontos",
 			faixaDeRaridade(RaridadeComum, RaridadeSombria), faixaDeRaridade(RaridadeRara, RaridadeSombriaRara),
 			faixaDeRaridade(RaridadeEpica, RaridadeSombriaEpica), faixaDeRaridade(RaridadeLendaria, RaridadeLendariaSombria)),

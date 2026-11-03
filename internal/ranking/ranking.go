@@ -23,6 +23,7 @@ type Ranking struct {
 	HallDaFama    []Podio         `json:"hall_da_fama"`              // temporadas encerradas
 	Destaques     []Acontecimento `json:"destaques"`                 // condecorações épicas e lendárias das últimas 24 h
 	Catalogo      []ItemCatalogo  `json:"catalogo"`                  // todas as medalhas (catalogo.go)
+	TemMod        bool            `json:"tem_mod,omitempty"`         // há dados do mod PZ API Ponte
 	TemPresenca   bool            `json:"tem_presenca"`              // há log de entradas e saídas (medalhas de tempo online)
 	CalculadoEm   time.Time       `json:"calculado_em"`
 }
@@ -59,7 +60,8 @@ type Jogador struct {
 	Condecoracoes     []Condecoracao    `json:"condecoracoes"` // heroicas e sombrias, a mais recente primeiro
 	Aparencia         Aparencia         `json:"aparencia"`     // cor, efeito, emojis e título do nome
 	Caminho           Caminho           `json:"caminho"`
-	Cidades           []string          `json:"cidades"` // na ordem da primeira visita
+	Abates            *Abates           `json:"abates,omitempty"` // só com o mod PZ API Ponte
+	Cidades           []string          `json:"cidades"`          // na ordem da primeira visita
 	HorasOnline       float64           `json:"horas_online"`
 	MaiorSessaoMin    int               `json:"maior_sessao_min"`
 	DiasSeguidos      int               `json:"dias_seguidos"`
@@ -79,6 +81,7 @@ type Jogador struct {
 	esquadraoMin  int
 	sozinhoMin    int
 	melhorPosicao int // melhor colocação numa temporada encerrada (0 = nunca no pódio)
+	pontosAbates  float64
 	niveisPorDia  map[string]int
 }
 
@@ -270,9 +273,54 @@ func MontarCompleto(linhas []Linha, sessoes []Sessao, extras Extras, desde, agor
 		}
 	}
 
-	// Extras: medalhas dadas pelo admin nesta temporada e pódios das encerradas.
+	// Mod PZ API Ponte: abates da temporada (contagem do servidor) e as
+	// condecorações automáticas, que entram junto com as do admin.
+	var eventos []EventoJogo
+	for _, e := range extras.Eventos {
+		if desde.IsZero() || !e.Quando().Before(desde) {
+			eventos = append(eventos, e)
+		}
+	}
+	fotos := map[string]FotoResumo{}
+	for nome, f := range extras.Fotos {
+		if desde.IsZero() || !time.UnixMilli(f.RecebidaEm).Before(desde) {
+			fotos[nome] = f
+		}
+	}
+	r.TemMod = len(extras.Eventos) > 0 || len(extras.Fotos) > 0
+	if r.TemMod {
+		abates := contarAbates(eventos)
+		for _, j := range lista {
+			if a := abates[strings.ToLower(j.Nome)]; a != nil {
+				j.Abates = a
+			} else {
+				j.Abates = &Abates{}
+			}
+			j.pontosAbates = pontosDeAbates(eventos, j.Nome)
+		}
+	}
+	todas := append([]Concedida(nil), extras.Concedidas...)
+	auto := automaticas(eventos, fotos)
+	for i := range auto {
+		auto[i].ID = -int64(i + 1) // negativas: não estão no banco (não dá para retirar)
+	}
+	todas = append(todas, auto...)
+	var daTemporada []Concedida
+	for _, c := range todas {
+		if desde.IsZero() || !c.Quando.Before(desde) {
+			daTemporada = append(daTemporada, c)
+		}
+	}
+	lendarias := lendariasAutomaticas(daTemporada)
+	for i := range lendarias {
+		lendarias[i].ID = -int64(len(auto) + i + 1)
+	}
+	todas = append(todas, lendarias...)
+
+	// Extras: medalhas dadas pelo admin (e as automáticas) nesta temporada e
+	// pódios das encerradas.
 	concedidas := map[*Jogador][]Concedida{}
-	for _, c := range extras.Concedidas {
+	for _, c := range todas {
 		if !desde.IsZero() && c.Quando.Before(desde) {
 			continue
 		}

@@ -41,16 +41,17 @@ func raridadePedeMotivo(r string) bool {
 
 // ItemCatalogo é uma medalha do catálogo (GET /ranking, campo catalogo).
 type ItemCatalogo struct {
-	ID        string `json:"id"` // "heroico:heroi", "trilha:atirador", "conquista:mestre"...
-	Grupo     string `json:"grupo"`
-	Nome      string `json:"nome"`
-	Icone     string `json:"icone"`
-	Descricao string `json:"descricao"`
-	Raridade  string `json:"raridade,omitempty"`
-	Lado      string `json:"lado,omitempty"`
-	Pontos    int    `json:"pontos"`
-	Niveis    bool   `json:"niveis,omitempty"` // trilha: o admin escolhe bronze..diamante
-	Motivo    bool   `json:"motivo,omitempty"` // motivo obrigatório
+	ID         string `json:"id"` // "heroico:heroi", "trilha:atirador", "conquista:mestre"...
+	Grupo      string `json:"grupo"`
+	Nome       string `json:"nome"`
+	Icone      string `json:"icone"`
+	Descricao  string `json:"descricao"`
+	Raridade   string `json:"raridade,omitempty"`
+	Lado       string `json:"lado,omitempty"`
+	Pontos     int    `json:"pontos"`
+	Niveis     bool   `json:"niveis,omitempty"`     // trilha: o admin escolhe bronze..diamante
+	Motivo     bool   `json:"motivo,omitempty"`     // motivo obrigatório
+	Automatica string `json:"automatica,omitempty"` // regra com que o jogo dá sozinho (mod PZ API Ponte)
 }
 
 // Grupos do catálogo, na ordem da tela.
@@ -129,7 +130,8 @@ func Catalogo() []ItemCatalogo {
 	}{{GrupoHeroico, LadoHeroico, heroicas}, {GrupoSombrio, LadoSombrio, sombrias}} {
 		for _, d := range grupo.defs {
 			lista = append(lista, ItemCatalogo{ID: grupo.nome + ":" + d.id, Grupo: grupo.nome, Nome: d.nome, Icone: d.icone, Descricao: d.descricao,
-				Raridade: d.raridade, Lado: grupo.lado, Pontos: d.pontos, Motivo: raridadePedeMotivo(d.raridade)})
+				Raridade: d.raridade, Lado: grupo.lado, Pontos: d.pontos, Motivo: raridadePedeMotivo(d.raridade),
+				Automatica: regraAutomatica[grupo.nome+":"+d.id]})
 		}
 	}
 	return lista

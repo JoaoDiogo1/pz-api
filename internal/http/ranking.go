@@ -64,6 +64,14 @@ func (h *Handlers) extras(ctx context.Context) (ranking.Extras, error) {
 			e.Visuais[strings.ToLower(v.Jogador)] = ranking.Visual{Cor: v.Cor, Efeito: v.Efeito, Emojis: v.Emojis, Titulo: v.Titulo}
 		}
 	}
+	if h.ponte != nil {
+		// Sem os dados do mod o ranking continua funcionando (só sem abates).
+		if dados, err := h.ponte.Ler(); err != nil {
+			log.Printf("ler dados do mod para o ranking: %v", err)
+		} else {
+			e.Eventos, e.Fotos = dados.Eventos, dados.Resumos
+		}
+	}
 	if h.temporadas != nil {
 		lista, err := h.temporadas.ListarTemporadas(ctx)
 		if err != nil {

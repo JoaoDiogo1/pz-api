@@ -57,6 +57,22 @@ var trilhas = []definicaoTrilha{
 	{"chef", "Chef", "🍳", "Culinária", "níveis", []int{3, 5, 7, 10}, somaHabilidades("Cooking")},
 	{"sombra", "Sombra", "🥷", "Furtividade + Pés leves + Agilidade", "níveis", []int{5, 10, 16, 24}, somaHabilidades("Sneak", "Lightfoot", "Nimble")},
 	{"explorador", "Explorador", "🗺️", "Cidades visitadas", "cidades", []int{2, 3, 4, len(cidades)}, func(j *Jogador) int { return len(j.Cidades) }},
+	// Abates (mod PZ API Ponte; contagem do servidor).
+	{"matador", "Matador", "🧟", "Zumbis mortos na temporada", "zumbis", []int{50, 250, 1000, 3000}, abate(func(a *Abates) int { return a.Zumbis })},
+	{"ate-o-diabo", "Até o diabo tem medo", "😈", "Corredores mortos", "corredores", []int{5, 25, 100, 300}, abate(func(a *Abates) int { return a.Corredores })},
+	{"cacador", "Caçador de NPCs", "🎯", "NPCs do A-Life mortos", "NPCs", []int{5, 20, 60, 150}, abate(func(a *Abates) int { return a.NPCs })},
+	{"caba-macho", "Caba macho", "🥊", "Mortes no corpo a corpo (zumbis e NPCs)", "mortes", []int{30, 150, 600, 2000}, abate(func(a *Abates) int { return a.CorpoACorpo })},
+	{"pistoleiro", "Pistoleiro", "🔫", "Mortes com arma de fogo (zumbis e NPCs)", "mortes", []int{20, 100, 400, 1200}, abate(func(a *Abates) int { return a.Fogo })},
+}
+
+// abate lê um contador dos abates do jogador (zero sem o mod).
+func abate(f func(a *Abates) int) func(j *Jogador) int {
+	return func(j *Jogador) int {
+		if j.Abates == nil {
+			return 0
+		}
+		return f(j.Abates)
+	}
 }
 
 func calcularTrilhas(j *Jogador) {
@@ -197,6 +213,8 @@ type Extras struct {
 	Concedidas []Concedida
 	Visuais    map[string]Visual // chave: nome em minúsculas
 	Podios     []Podio
+	Eventos    []EventoJogo          // mod PZ API Ponte (pzapi_eventos.log)
+	Fotos      map[string]FotoResumo // mod PZ API Ponte (pzapi_fotos.json), chave: nome no jogo
 }
 
 func contem(lista []string, s string) bool {

@@ -51,6 +51,15 @@ func ultimosAcontecimentos(lista []Acontecimento) []Acontecimento {
 }
 
 // recordes: os maiores valores da temporada; empates entram juntos.
+func abateRecorde(f func(a *Abates) int) func(j *Jogador) float64 {
+	return func(j *Jogador) float64 {
+		if j.Abates == nil {
+			return 0
+		}
+		return float64(f(j.Abates))
+	}
+}
+
 func recordes(jogadores []*Jogador) []Recorde {
 	type medida struct {
 		icone, titulo string
@@ -81,6 +90,9 @@ func recordes(jogadores []*Jogador) []Recorde {
 		}, contagem("nível", "níveis")},
 		{"🗺️", "Mais cidades visitadas", func(j *Jogador) float64 { return float64(len(j.Cidades)) }, contagem("cidade", "cidades")},
 		{"🔥", "Mais dias seguidos", func(j *Jogador) float64 { return float64(j.DiasSeguidos) }, contagem("dia", "dias")},
+		{"🧟", "Mais zumbis mortos", abateRecorde(func(a *Abates) int { return a.Zumbis }), contagem("zumbi", "zumbis")},
+		{"😈", "Mais corredores mortos", abateRecorde(func(a *Abates) int { return a.Corredores }), contagem("corredor", "corredores")},
+		{"🎯", "Mais NPCs mortos", abateRecorde(func(a *Abates) int { return a.NPCs }), contagem("NPC", "NPCs")},
 	}
 	saida := []Recorde{}
 	for _, m := range medidas {

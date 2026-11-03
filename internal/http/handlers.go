@@ -54,6 +54,9 @@ type Handlers struct {
 	ranking       LeitorRanking
 	temporadas    Temporadas
 	condecoracoes Condecoracoes
+
+	// Mod PZ API Ponte (ponte.go); opcional.
+	ponte LeitorPonte
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

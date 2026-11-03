@@ -347,7 +347,7 @@ func TestCondecoracoesEPodios(t *testing.T) {
 	}
 	tem := false
 	for _, p := range ana.Conta {
-		if p.Rotulo == "3 condecoração(ões) do admin" && p.Pontos == 190 { // 150 + 40 + 0
+		if p.Rotulo == "3 condecoração(ões)" && p.Pontos == 190 { // 150 + 40 + 0
 			tem = true
 		}
 	}
@@ -370,8 +370,8 @@ func TestCondecoracoesEPodios(t *testing.T) {
 	if bia.Aparencia.Cor != "" || len(bia.Aparencia.Emojis) != 0 || bia.Caminho.Titulo != "" {
 		t.Errorf("Bia sem condecorações: %+v %+v", bia.Aparencia, bia.Caminho)
 	}
-	if len(r.Catalogo) != 71 {
-		t.Errorf("catálogo com %d medalhas, queria 71", len(r.Catalogo))
+	if len(r.Catalogo) != 76 {
+		t.Errorf("catálogo com %d medalhas, queria 76 (18 trilhas com as de abates)", len(r.Catalogo))
 	}
 }
 

@@ -6,8 +6,9 @@ import { dataHora } from '../formatar'
 import { useRanking } from './contexto'
 import { estiloRaridade, forcaRaridade, nomeRaridade } from './estilos'
 import { Abas, Carregando, MedalhaEspecial, MedalhaTrilha, Numero, Titulo } from './pecas'
+import Personagem from './Personagem'
 
-type Aba = 'resumo' | 'medalhas' | 'vitrine' | 'vidas'
+type Aba = 'resumo' | 'personagem' | 'medalhas' | 'vitrine' | 'vidas'
 
 // Fichas: escolhe o jogador (começa no seu) e mostra uma parte por vez.
 function Fichas() {
@@ -23,6 +24,9 @@ function Fichas() {
   }
   const jogadores = dados.jogadores
   const jogador = jogadores.find((j) => j.nome === (nome || dados.eu)) ?? jogadores[0]
+  // A aba Personagem (saúde, roupas, arma) é só do dono da ficha.
+  const ehDono = Boolean(dados.eu && jogador && jogador.nome === dados.eu)
+  const abaAtual: Aba = aba === 'personagem' && !ehDono ? 'resumo' : aba
   const seletor = jogador && (
     <select value={jogador.nome} onChange={(e) => setNome(e.target.value)} aria-label="Escolher jogador" className="rounded-lg border border-zinc-700 bg-zinc-950/60 px-2 py-1 text-sm text-zinc-100">
       {jogadores.map((j) => (
@@ -50,19 +54,21 @@ function Fichas() {
             </div>
           </div>
           <Abas
-            atual={aba}
+            atual={abaAtual}
             aoEscolher={setAba}
             abas={[
               { id: 'resumo', nome: 'Resumo' },
+              ...(ehDono && dados.tem_mod ? [{ id: 'personagem' as Aba, nome: '🔒 Personagem' }] : []),
               { id: 'medalhas', nome: 'Medalhas' },
               { id: 'vitrine', nome: `Vitrine (${jogador.condecoracoes?.length ?? 0})` },
               { id: 'vidas', nome: 'Vidas' },
             ]}
           />
-          {aba === 'resumo' && <Resumo jogador={jogador} temPresenca={Boolean(dados.tem_presenca)} />}
-          {aba === 'medalhas' && <Medalhas jogador={jogador} />}
-          {aba === 'vitrine' && <Vitrine condecoracoes={jogador.condecoracoes ?? []} />}
-          {aba === 'vidas' && <Vidas jogador={jogador} />}
+          {abaAtual === 'resumo' && <Resumo jogador={jogador} temPresenca={Boolean(dados.tem_presenca)} />}
+          {abaAtual === 'personagem' && <Personagem />}
+          {abaAtual === 'medalhas' && <Medalhas jogador={jogador} />}
+          {abaAtual === 'vitrine' && <Vitrine condecoracoes={jogador.condecoracoes ?? []} />}
+          {abaAtual === 'vidas' && <Vidas jogador={jogador} />}
         </div>
       )}
     </Cartao>
@@ -82,6 +88,20 @@ function Resumo({ jogador, temPresenca }: { jogador: JogadorRanking; temPresenca
         <Numero rotulo="Desafios cumpridos" valor={jogador.desafios_cumpridos ?? 0} />
         <Numero rotulo="Cidades" valor={jogador.cidades?.length ? jogador.cidades.join(', ') : '—'} />
       </dl>
+      {jogador.abates && (
+        <div>
+          <Titulo>Abates na temporada (contados pelo servidor)</Titulo>
+          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <Numero rotulo="🧟 Zumbis" valor={jogador.abates.zumbis} />
+            <Numero rotulo="😈 Corredores" valor={jogador.abates.corredores} />
+            <Numero rotulo="🎯 NPCs" valor={jogador.abates.npcs} />
+            <Numero rotulo="☠️ Jogadores" valor={jogador.abates.jogadores} />
+            <Numero rotulo="🥊 Corpo a corpo" valor={jogador.abates.corpo_a_corpo} />
+            <Numero rotulo="🔫 Arma de fogo" valor={jogador.abates.fogo} />
+            <Numero rotulo="🚗 Atropelados" valor={jogador.abates.atropelados} />
+          </dl>
+        </div>
+      )}
       {jogador.caminho && <BarraCaminho caminho={jogador.caminho} />}
       <div>
         <Titulo>De onde vêm os pontos</Titulo>

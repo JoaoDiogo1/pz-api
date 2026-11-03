@@ -33,6 +33,7 @@ import (
 	"github.com/JoaoDiogo1/pz-api/internal/mundo"
 	"github.com/JoaoDiogo1/pz-api/internal/ociosidade"
 	"github.com/JoaoDiogo1/pz-api/internal/origem"
+	"github.com/JoaoDiogo1/pz-api/internal/ponte"
 	"github.com/JoaoDiogo1/pz-api/internal/presenca"
 	"github.com/JoaoDiogo1/pz-api/internal/ranking"
 	"github.com/JoaoDiogo1/pz-api/internal/rcon"
@@ -159,6 +160,13 @@ func run() error {
 	}
 	if opcaoMundo != nil {
 		opcoes = append(opcoes, opcaoMundo)
+	}
+
+	if pasta := os.Getenv("PZ_PONTE_DIR"); pasta != "" {
+		log.Printf("mod PZ API Ponte: lendo %s/%s e %s", pasta, ponte.ArquivoEventos, ponte.ArquivoFotos)
+		opcoes = append(opcoes, pzhttp.ComPonte(ponte.NewLeitor(pasta)))
+	} else {
+		log.Println("mod PZ API Ponte desativado (PZ_PONTE_DIR vazia)")
 	}
 
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)

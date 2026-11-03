@@ -256,6 +256,18 @@ export type ItemCatalogo = {
   pontos: number
   niveis?: boolean
   motivo?: boolean
+  automatica?: string // regra com que o jogo dá sozinha (mod PZ API Ponte)
+}
+
+// Abates da temporada, contados pelo servidor (mod PZ API Ponte).
+export type Abates = {
+  zumbis: number
+  corredores: number
+  npcs: number
+  jogadores: number
+  corpo_a_corpo: number
+  fogo: number
+  atropelados: number
 }
 
 export type Vida = {
@@ -322,6 +334,7 @@ export type JogadorRanking = {
   condecoracoes?: Condecoracao[]
   aparencia?: Aparencia
   caminho?: Caminho
+  abates?: Abates
   cidades?: string[]
   horas_online?: number
   maior_sessao_min?: number
@@ -361,6 +374,7 @@ export type Ranking = {
   destaques?: Acontecimento[]
   catalogo?: ItemCatalogo[]
   tem_presenca?: boolean
+  tem_mod?: boolean
   calculado_em: string
 }
 
@@ -449,6 +463,59 @@ export type ListaCondecoracoes = {
 export async function listarCondecoracoes(): Promise<ListaCondecoracoes> {
   const resposta = await pedir('/admin/condecoracoes')
   return (await resposta.json()) as ListaCondecoracoes
+}
+
+// Ficha do personagem do próprio usuário (GET /personagem, mod PZ API Ponte).
+export type ParteDoCorpo = {
+  parte: string
+  saude: number
+  arranhao: boolean
+  corte: boolean
+  mordida: boolean
+  sangrando: boolean
+  ferida_funda: boolean
+  fratura: boolean
+  tala: boolean
+  curativo: boolean
+  curativo_sujo: boolean
+  pontos: boolean
+  queimadura: boolean
+  bala: boolean
+  vidro: boolean
+  infeccao: boolean
+  protecao_mordida: number
+  protecao_arranhao: number
+}
+
+export type HabilidadeFicha = { id: string; nome: string; grupo: string; nivel: number; xp: number; xp_proximo: number }
+
+export type FichaPersonagem = {
+  versao?: string
+  nome: string
+  profissao: string
+  tracos: string[] | Record<string, never>
+  horas_vivo: number
+  zumbis: number
+  saude: number
+  infectado: boolean
+  peso: number
+  carga: number
+  carga_max: number
+  arma: string
+  stats: Record<string, number>
+  corpo: ParteDoCorpo[]
+  roupas: { local: string; nome: string }[]
+  habilidades: HabilidadeFicha[]
+  faccao?: string
+  na_base?: boolean
+  veiculo?: boolean
+}
+
+export type RespostaPersonagem = { ficha: FichaPersonagem | null; recebida_em?: string }
+
+export async function buscarPersonagem(): Promise<RespostaPersonagem> {
+  const resposta = await pedir('/personagem')
+  return (await resposta.json()) as RespostaPersonagem
 }
 
 // ---- Painel do admin (rotas /admin/*) ----

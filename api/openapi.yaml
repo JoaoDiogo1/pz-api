@@ -449,6 +449,32 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
+  /personagem:
+    get:
+      operationId: personagem
+      tags: [painel]
+      summary: Ficha do personagem do próprio usuário (mod PZ API Ponte)
+      description: |
+        A última foto (até 1 min de atraso) do personagem com o mesmo nome do
+        usuário logado: profissão, traços, estatísticas, corpo, proteção,
+        roupas, habilidades. Ninguém vê a ficha de outro, nem o admin.
+      responses:
+        '200':
+          description: Ficha (null se o personagem ainda não mandou nenhuma)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ficha: {type: object, nullable: true}
+                  recebida_em: {type: string, format: date-time}
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
   /ranking:
     get:
       operationId: ranking
@@ -1003,6 +1029,17 @@ components:
                   titulo: {type: string}
                   raridade: {type: string}
                   personalizada: {type: boolean}
+              abates:
+                type: object
+                description: Abates da temporada contados pelo servidor (só com o mod PZ API Ponte)
+                properties:
+                  zumbis: {type: integer}
+                  corredores: {type: integer}
+                  npcs: {type: integer}
+                  jogadores: {type: integer}
+                  corpo_a_corpo: {type: integer}
+                  fogo: {type: integer}
+                  atropelados: {type: integer}
               caminho:
                 type: object
                 properties:
@@ -1118,6 +1155,7 @@ components:
               pontos: {type: integer}
               niveis: {type: boolean, description: Trilha (o admin escolhe o nível)}
               motivo: {type: boolean, description: Motivo obrigatório}
+              automatica: {type: string, description: Regra com que o jogo dá sozinha (mod PZ API Ponte)}
         hall_da_fama:
           type: array
           items:
@@ -1137,6 +1175,7 @@ components:
                     icone: {type: string}
                     motivo: {type: string}
         tem_presenca: {type: boolean, description: Há log de entradas e saídas (medalhas de tempo online)}
+        tem_mod: {type: boolean, description: Há dados do mod PZ API Ponte (abates e condecorações automáticas)}
     Acontecimento:
       type: object
       properties:

@@ -87,8 +87,11 @@ export function CartaoCondecoracao({ item, children, compacto = false }: { item:
       {!compacto && <p className="mt-0.5 text-xs leading-snug text-zinc-400">{item.descricao}</p>}
       <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${e.etiqueta}`}>
         {nomeRaridade[r]}
-        {item.motivo && ' · motivo obrigatório'}
+        {item.motivo && !item.automatica && ' · motivo obrigatório'}
       </span>
+      {!compacto && (
+        <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">{item.automatica ? `⚙️ Automática: ${item.automatica}` : '🎖️ Só o admin dá'}</p>
+      )}
       {children}
     </div>
   )

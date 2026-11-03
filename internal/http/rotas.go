@@ -21,6 +21,7 @@ func (h *Handlers) Rotas() http.Handler {
 	mux.HandleFunc("GET /mundo", h.RequerAutenticacao(h.Mundo))
 	mux.HandleFunc("GET /ranking", h.RequerAutenticacao(h.Ranking))
 	mux.HandleFunc("GET /temporadas", h.RequerAutenticacao(h.ListarTemporadas))
+	mux.HandleFunc("GET /personagem", h.RequerAutenticacao(h.Personagem))
 
 	mux.HandleFunc("POST /servidor/ligar", h.RequerAdmin(h.LigarServidor))
 	mux.HandleFunc("POST /servidor/desligar", h.RequerAdmin(h.DesligarServidor))
