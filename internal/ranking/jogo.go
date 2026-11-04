@@ -32,6 +32,7 @@ type EventoJogo struct {
 	MesmaFaccao bool    `json:"mesma_faccao,omitempty"`
 	Paciente    string  `json:"paciente,omitempty"`
 	Por         string  `json:"por,omitempty"`
+	Salvou      string  `json:"salvou,omitempty"` // morte_srv: o NPC morto mirava este jogador
 }
 
 // Quando devolve a hora do evento.
@@ -139,13 +140,14 @@ var regraAutomatica = map[string]string{
 	"heroico:anjo-da-guarda":    "Fazer curativo, desinfetar ou tratar outro jogador",
 	"heroico:provedor":          "Guardar 30+ itens de comida, remédio ou munição na base do grupo",
 	"heroico:mao-na-graxa":      "Consertar ou instalar 5 peças de veículo no mesmo dia",
+	"heroico:heroi":             "Matar um NPC que estava mirando ou atacando um amigo",
 	"heroico:muralha":           "Matar 10+ NPCs ou 40+ zumbis em 1 hora",
 	"heroico:piloto-de-fuga":    "Dirigir 500 m com 2+ amigos no carro",
 	"heroico:honra":             "Juntar 3 condecorações épicas heroicas na temporada",
 	"heroico:fogo-amigo":        "Acertar alguém da sua facção",
 	"heroico:barbeiro":          "Destruir o motor do carro que você dirigia",
 	"heroico:isca-de-zumbi":     "Ter 30+ zumbis atrás de você ao mesmo tempo",
-	"sombrio:ceifador":          "Matar outro jogador",
+	"sombrio:ceifador":          "Matar outro jogador, ou 3 NPCs em 30 minutos",
 	"sombrio:banho-de-sangue":   "Matar 5+ NPCs em 10 minutos",
 	"sombrio:roleta-russa":      "Matar com 15+ zumbis atrás de você",
 	"sombrio:cacador-noturno":   "Matar um NPC ou jogador de noite, sem lanterna",
@@ -154,7 +156,7 @@ var regraAutomatica = map[string]string{
 	"sombrio:kamikaze":          "10+ mortes corpo a corpo em 1 minuto",
 	"sombrio:marca-do-ceifador": "Juntar 3 condecorações épicas sombrias na temporada",
 	"sombrio:traidor":           "Matar alguém da própria facção",
-	"sombrio:alvo-ambulante":    "Ser morto por jogadores 3 vezes na temporada",
+	"sombrio:alvo-ambulante":    "Ser morto por NPCs ou jogadores 3 vezes na temporada",
 }
 
 // Limites das regras automáticas.
@@ -164,6 +166,8 @@ const (
 	muralhaZumbis       = 40
 	janelaBanho         = 10 * time.Minute
 	banhoNPCs           = 5
+	janelaCeifador      = 30 * time.Minute
+	ceifadorNPCs        = 3
 	janelaKamikaze      = time.Minute
 	kamikazeMortes      = 10
 	consertosPorDia     = 5
@@ -206,7 +210,7 @@ func automaticas(eventos []EventoJogo, fotos map[string]FotoResumo) []Concedida 
 		return len(janelas[chave])
 	}
 	consertos := map[string]int{}
-	mortoPorJogador := map[string]int{}
+	mortoPorInimigo := map[string]int{}
 
 	for _, e := range ordem {
 		q := e.Quando()
@@ -245,6 +249,12 @@ func automaticas(eventos []EventoJogo, fotos map[string]FotoResumo) []Concedida 
 				if naJanela(k+"|npc10m", q, janelaBanho) >= banhoNPCs {
 					dar(nome, "sombrio:banho-de-sangue", q, "5 NPCs em 10 minutos")
 				}
+				if naJanela(k+"|npc30m", q, janelaCeifador) >= ceifadorNPCs {
+					dar(nome, "sombrio:ceifador", q, "3 NPCs em 30 minutos")
+				}
+				if e.Salvou != "" && !strings.EqualFold(e.Salvou, nome) {
+					dar(nome, "heroico:heroi", q, "salvou "+e.Salvou+" de um NPC")
+				}
 			} else if naJanela(k+"|zumbi1h", q, janelaMuralha) >= muralhaZumbis {
 				dar(nome, "heroico:muralha", q, "40 zumbis em 1 hora")
 			}
@@ -268,10 +278,10 @@ func automaticas(eventos []EventoJogo, fotos map[string]FotoResumo) []Concedida 
 		case "isca":
 			dar(nome, "heroico:isca-de-zumbi", q, fmt.Sprintf("%d zumbis atrás", e.Perseguindo))
 		case "morreu":
-			if e.Por == "jogador" {
-				mortoPorJogador[k]++
-				if mortoPorJogador[k] == alvoAmbulanteMortes {
-					dar(nome, "sombrio:alvo-ambulante", q, "morto por jogadores 3 vezes")
+			if e.Por == "jogador" || e.Por == "npc" {
+				mortoPorInimigo[k]++
+				if mortoPorInimigo[k] == alvoAmbulanteMortes {
+					dar(nome, "sombrio:alvo-ambulante", q, "morto por NPCs ou jogadores 3 vezes")
 				}
 			}
 		}

@@ -90,7 +90,7 @@ var heroicas = []definicaoCondecoracao{
 }
 
 var sombrias = []definicaoCondecoracao{
-	{"ceifador", "Ceifador", "☠️", "Derrubou outro jogador num confronto PvP", RaridadeSombriaEpica, 65},
+	{"ceifador", "Ceifador", "☠️", "Venceu um confronto: derrubou um jogador ou um grupo de NPCs", RaridadeSombriaEpica, 65},
 	{"banho-de-sangue", "Banho de Sangue", "🩸", "Eliminou um grupo inteiro de NPCs sozinho", RaridadeSombriaEpica, 75},
 	{"roleta-russa", "Roleta Russa", "🎲", "Entrou numa situação suicida e saiu vivo", RaridadeSombriaEpica, 55},
 	{"mordido-e-de-pe", "Mordido e de Pé", "🧟", "Foi mordido, amputou e continuou lutando", RaridadeSombriaRara, 35},

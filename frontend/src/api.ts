@@ -437,6 +437,25 @@ export async function limparVisual(jogador: string): Promise<void> {
   await postarJSON('/servidor/visual/limpar', { jogador })
 }
 
+// Tag que aparece em cima do personagem no jogo (mod PZ API Ponte).
+export type OpcaoTag = { id: string; texto: string; cor: string; grupo: string }
+export type RespostaTags = {
+  jogador: string
+  escolha: string // "auto", "nenhuma" ou o id de uma opção
+  mostrando?: OpcaoTag
+  opcoes: OpcaoTag[]
+}
+
+// O próprio jogador (ou o admin, para qualquer um) vê as tags que pode usar.
+export async function buscarTags(jogador: string): Promise<RespostaTags> {
+  const resposta = await pedir(`/tags?jogador=${encodeURIComponent(jogador)}`)
+  return (await resposta.json()) as RespostaTags
+}
+
+export async function escolherTag(jogador: string, tag: string): Promise<void> {
+  await postarJSON('/servidor/tag', { jogador, tag })
+}
+
 export type Concedida = {
   id: number
   jogador: string

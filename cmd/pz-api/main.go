@@ -46,6 +46,7 @@ const (
 	intervaloPresenca     = 15 * time.Second
 	intervaloEstatisticas = 5 * time.Minute
 	prazoDesligamento     = 10 * time.Second
+	intervaloPainelJogo   = 20 * time.Second
 	intervaloOciosidade   = time.Minute
 	ociosoPadrao          = 30 * time.Minute
 
@@ -170,6 +171,13 @@ func run() error {
 	}
 
 	handlers := pzhttp.NewHandlers(servidor, usuarios, opcoes...)
+
+	// Recado para o mod: a tag de cada jogador e as medalhas novas (o jogo lê
+	// e mostra em cima dos personagens). Precisa poder gravar na pasta.
+	if pasta := os.Getenv("PZ_PONTE_DIR"); pasta != "" {
+		log.Printf("mod PZ API Ponte: gravando %s/%s a cada %s", pasta, ponte.ArquivoPainel, intervaloPainelJogo)
+		go handlers.ExportarParaOJogo(ctx, pasta, intervaloPainelJogo)
+	}
 
 	ouvinte, err := net.Listen("tcp", enderecoHTTP)
 	if err != nil {

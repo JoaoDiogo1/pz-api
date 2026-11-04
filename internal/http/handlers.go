@@ -56,7 +56,8 @@ type Handlers struct {
 	condecoracoes Condecoracoes
 
 	// Mod PZ API Ponte (ponte.go); opcional.
-	ponte LeitorPonte
+	ponte    LeitorPonte
+	tagsJogo TagsJogo // tag que cada jogador mostra no jogo (tags.go)
 }
 
 // Opcao ajusta um Handlers na hora de criá-lo (functional options).

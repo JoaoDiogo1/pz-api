@@ -36,6 +36,9 @@ func ComRanking(l LeitorRanking, t Temporadas) Opcao {
 		if c, ok := t.(Condecoracoes); ok {
 			h.condecoracoes = c
 		}
+		if tj, ok := t.(TagsJogo); ok {
+			h.tagsJogo = tj
+		}
 	}
 }
 

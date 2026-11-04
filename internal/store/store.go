@@ -156,6 +156,20 @@ func (s *Store) CriarTabelas(ctx context.Context) error {
 		return fmt.Errorf("criar tabela visuais: %w", err)
 	}
 
+	// Tag que cada jogador mostra em cima do personagem no jogo (mod PZ API
+	// Ponte). Sem linha = automática.
+	_, err = s.db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS tags_jogo (
+			jogador   TEXT PRIMARY KEY,
+			tag       TEXT NOT NULL,
+			por       TEXT NOT NULL,
+			quando_ms INTEGER NOT NULL
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("criar tabela tags_jogo: %w", err)
+	}
+
 	return s.migrarHonras(ctx)
 }
 
@@ -534,4 +548,41 @@ func (s *Store) ListarVisuais(ctx context.Context) ([]Visual, error) {
 		lista = append(lista, v)
 	}
 	return lista, linhas.Err()
+}
+
+// SalvarTagJogo grava a tag que o jogador mostra no jogo ("auto" apaga a
+// escolha e volta para a automática).
+func (s *Store) SalvarTagJogo(ctx context.Context, jogador, tag, por string, quando time.Time) error {
+	jogador = strings.ToLower(jogador)
+	var err error
+	if tag == "" || tag == "auto" {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM tags_jogo WHERE jogador = ?`, jogador)
+	} else {
+		_, err = s.db.ExecContext(ctx, `
+			INSERT INTO tags_jogo (jogador, tag, por, quando_ms) VALUES (?, ?, ?, ?)
+			ON CONFLICT(jogador) DO UPDATE SET tag = excluded.tag, por = excluded.por, quando_ms = excluded.quando_ms`,
+			jogador, tag, por, quando.UnixMilli())
+	}
+	if err != nil {
+		return fmt.Errorf("salvar tag do jogo: %w", err)
+	}
+	return nil
+}
+
+// ListarTagsJogo devolve as tags escolhidas: nome do jogador em minúsculas → tag.
+func (s *Store) ListarTagsJogo(ctx context.Context) (map[string]string, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT jogador, tag FROM tags_jogo`)
+	if err != nil {
+		return nil, fmt.Errorf("listar tags do jogo: %w", err)
+	}
+	defer linhas.Close()
+	tags := map[string]string{}
+	for linhas.Next() {
+		var jogador, tag string
+		if err := linhas.Scan(&jogador, &tag); err != nil {
+			return nil, fmt.Errorf("ler tag do jogo: %w", err)
+		}
+		tags[jogador] = tag
+	}
+	return tags, linhas.Err()
 }

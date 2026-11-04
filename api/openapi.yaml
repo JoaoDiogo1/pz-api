@@ -312,6 +312,41 @@ paths:
         '503':
           $ref: '#/components/responses/Indisponivel'
 
+  /servidor/tag:
+    post:
+      operationId: escolherTag
+      tags: [servidor]
+      summary: Escolhe a tag que o jogador mostra em cima do personagem no jogo (o próprio jogador ou o admin)
+      description: |
+        Só vale uma tag que o jogador já conquistou (veja GET /tags), "auto"
+        (a melhor que ele tem) ou "nenhuma". O mod PZ API Ponte mostra a troca
+        no jogo em até 1 minuto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tag]
+              properties:
+                jogador: {type: string, maxLength: 40, description: Vazio = o próprio usuário. Outro jogador só o admin.}
+                tag: {type: string, example: "condecoracao:heroico:olho-de-aguia"}
+      responses:
+        '200':
+          description: Tag salva
+        '400':
+          description: Tag que o jogador não conquistou
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          description: Jogador não está no ranking da temporada
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
   /servidor/visual/limpar:
     post:
       operationId: limparVisual
@@ -470,6 +505,58 @@ paths:
                   recebida_em: {type: string, format: date-time}
         '401':
           $ref: '#/components/responses/NaoAutenticado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/Indisponivel'
+
+  /tags:
+    get:
+      operationId: tags
+      tags: [painel]
+      summary: Tags que o jogador pode mostrar no jogo e a escolhida (o próprio jogador ou o admin)
+      description: |
+        As opções saem do que o jogador conquistou na temporada: título do
+        admin, condecorações, níveis de trilha, especiais, caminho,
+        especialista, patente e conquistas. ?jogador= é para o admin ver a de outro.
+      parameters:
+        - name: jogador
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: Opções e escolha
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jogador: {type: string}
+                  escolha: {type: string, description: '"auto", "nenhuma" ou o id de uma opção'}
+                  mostrando:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: {type: string}
+                      texto: {type: string}
+                      cor: {type: string}
+                      grupo: {type: string}
+                  opcoes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        texto: {type: string}
+                        cor: {type: string}
+                        grupo: {type: string}
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          description: Jogador não está no ranking da temporada
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':

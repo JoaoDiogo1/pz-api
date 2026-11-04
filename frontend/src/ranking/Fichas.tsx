@@ -7,6 +7,7 @@ import { useRanking } from './contexto'
 import { estiloRaridade, forcaRaridade, nomeRaridade } from './estilos'
 import { Abas, Carregando, MedalhaEspecial, MedalhaTrilha, Numero, Titulo } from './pecas'
 import Personagem from './Personagem'
+import TagNoJogo from './TagNoJogo'
 
 type Aba = 'resumo' | 'personagem' | 'medalhas' | 'vitrine' | 'vidas'
 
@@ -64,6 +65,7 @@ function Fichas() {
               { id: 'vidas', nome: 'Vidas' },
             ]}
           />
+          {abaAtual === 'resumo' && dados.tem_mod && <TagNoJogo key={jogador.nome} jogador={jogador.nome} />}
           {abaAtual === 'resumo' && <Resumo jogador={jogador} temPresenca={Boolean(dados.tem_presenca)} />}
           {abaAtual === 'personagem' && <Personagem />}
           {abaAtual === 'medalhas' && <Medalhas jogador={jogador} />}

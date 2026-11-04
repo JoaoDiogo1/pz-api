@@ -150,12 +150,58 @@ func TestCatalogoMostraRegraAutomatica(t *testing.T) {
 	if it.Automatica == "" {
 		t.Error("emboscador devia ter regra automática")
 	}
-	if it, _ := BuscarNoCatalogo("heroico:heroi"); it.Automatica != "" {
-		t.Error("Herói continua só pelo admin")
+	if it, _ := BuscarNoCatalogo("heroico:heroi"); it.Automatica == "" {
+		t.Error("Herói agora também é automático (salvar amigo de um NPC)")
+	}
+	if it, _ := BuscarNoCatalogo("heroico:sabotador"); it.Automatica != "" {
+		t.Error("Sabotador continua só pelo admin")
 	}
 	for id := range regraAutomatica {
 		if _, ok := BuscarNoCatalogo(id); !ok {
 			t.Errorf("regra para medalha que não existe: %s", id)
 		}
+	}
+}
+
+// O grupo joga junto: as medalhas de combate valem contra NPCs também.
+func TestRegrasContraNPC(t *testing.T) {
+	t0 := time.Date(2026, 11, 3, 18, 0, 0, 0, time.UTC)
+	linhas := lerLinhas(t, perk(t0, "Ana", naEstrada, "Login", 1), perk(t0, "Bia", naEstrada, "Login", 1), perk(t0, "Caio", naEstrada, "Login", 1))
+	var eventos []EventoJogo
+	add := func(dt time.Duration, jogador, tipo string, mudar func(e *EventoJogo)) {
+		eventos = append(eventos, evJogo(t0.Add(dt), jogador, tipo, mudar))
+	}
+	// Ana: 3 NPCs em 20 min = Ceifador; um deles mirava a Bia = Herói.
+	add(0, "Ana", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc" })
+	add(10*time.Minute, "Ana", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc"; e.Salvou = "Bia" })
+	add(20*time.Minute, "Ana", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc" })
+	// Bia: 3 NPCs, mas espalhados em mais de 30 min = nada; o NPC que mirava
+	// ela mesma não conta como salvar alguém.
+	add(0, "Bia", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc"; e.Salvou = "bia" })
+	add(20*time.Minute, "Bia", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc" })
+	add(45*time.Minute, "Bia", "morte_srv", func(e *EventoJogo) { e.Alvo = "npc" })
+	// Caio morreu 2 vezes para NPC e 1 para jogador = Alvo Ambulante; morte por zumbi não conta.
+	add(0, "Caio", "morreu", func(e *EventoJogo) { e.Por = "npc" })
+	add(time.Hour, "Caio", "morreu", func(e *EventoJogo) { e.Por = "zumbi" })
+	add(2*time.Hour, "Caio", "morreu", func(e *EventoJogo) { e.Por = "npc" })
+	add(3*time.Hour, "Caio", "morreu", func(e *EventoJogo) { e.Por = "jogador" })
+	r := MontarCompleto(linhas, nil, Extras{Eventos: eventos}, time.Time{}, t0.Add(5*time.Hour))
+	tem := func(nome, medalha string) int {
+		n := 0
+		for _, c := range achar(t, r, nome).Condecoracoes {
+			if c.Medalha == medalha {
+				n++
+			}
+		}
+		return n
+	}
+	if tem("Ana", "sombrio:ceifador") != 1 || tem("Ana", "heroico:heroi") != 1 {
+		t.Errorf("Ana devia ter Ceifador e Herói: %+v", achar(t, r, "Ana").Condecoracoes)
+	}
+	if tem("Bia", "sombrio:ceifador") != 0 || tem("Bia", "heroico:heroi") != 0 {
+		t.Errorf("Bia não devia ganhar nada: %+v", achar(t, r, "Bia").Condecoracoes)
+	}
+	if tem("Caio", "sombrio:alvo-ambulante") != 1 {
+		t.Errorf("Caio devia ter Alvo Ambulante: %+v", achar(t, r, "Caio").Condecoracoes)
 	}
 }

@@ -101,3 +101,29 @@ func TestVisuais(t *testing.T) {
 		t.Errorf("depois de remover = %+v", lista)
 	}
 }
+
+func TestTagsJogo(t *testing.T) {
+	s := abrirTeste(t)
+	ctx := context.Background()
+	agora := time.Date(2026, 11, 3, 22, 0, 0, 0, time.UTC)
+	if err := s.SalvarTagJogo(ctx, "Diogo", "trilha:matador", "diogo", agora); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SalvarTagJogo(ctx, "diogo", "condecoracao:sombrio:banho-de-sangue", "admin", agora); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SalvarTagJogo(ctx, "Bia", "nenhuma", "bia", agora); err != nil {
+		t.Fatal(err)
+	}
+	tags, err := s.ListarTagsJogo(ctx)
+	if err != nil || len(tags) != 2 || tags["diogo"] != "condecoracao:sombrio:banho-de-sangue" || tags["bia"] != "nenhuma" {
+		t.Fatalf("tags = %v, %v", tags, err)
+	}
+	// "auto" apaga a escolha.
+	if err := s.SalvarTagJogo(ctx, "BIA", "auto", "bia", agora); err != nil {
+		t.Fatal(err)
+	}
+	if tags, _ := s.ListarTagsJogo(ctx); len(tags) != 1 {
+		t.Errorf("depois de auto = %v", tags)
+	}
+}
