@@ -2,8 +2,8 @@
 -- personagem e manda ao servidor (sendClientCommand):
 --   foto   : a ficha completa, a cada 1 min (tempo real)
 --   evento : mortes, curativos em outro jogador, consertos, isca, carro...
--- Só lê o personagem. A única coisa que muda é a tag acima do nome, que o
--- servidor manda.
+-- Só lê o personagem. O que aparece em cima dos personagens (tag e medalhas
+-- novas) fica na vitrine (Vitrine.lua).
 
 require "PzApiPonte/Comum"
 local P = PzApiPonte
@@ -636,26 +636,8 @@ local function aoTique()
     end
 end
 
--- ---------------------------------------------------------------- tag vinda do servidor
-local function aplicarTag(args)
-    local p = getPlayer()
-    if not p or type(args) ~= "table" then
-        return
-    end
-    pcall(function()
-        if args.texto and args.texto ~= "" then
-            p:setTagPrefix(args.texto)
-            p:setTagColor(ColorInfo.new(args.r or 1, args.g or 1, args.b or 1, 1))
-            p:setShowTag(true)
-        else
-            p:setTagPrefix("")
-            p:setShowTag(false)
-        end
-    end)
-    local ok, err = pcall(function() sendPlayerExtraInfo(p) end)
-    P.diag(DIAG, "tag", "tag=" .. tostring(args.texto) .. " sendPlayerExtraInfo=" .. tostring(ok) .. " " .. tostring(err), 5)
-end
-
+-- ---------------------------------------------------------------- resposta do "oi"
+-- (as tags e os avisos são tratados na vitrine)
 local function aoComandoDoServidor(modulo, comando, args)
     if modulo ~= P.MODULO then
         return
@@ -664,7 +646,7 @@ local function aoComandoDoServidor(modulo, comando, args)
         if type(args) == "table" and args.oi then
             oiConfirmado = true
         end
-        aplicarTag(args)
+        P.diag(DIAG, "oi-confirmado", "perigo=" .. tostring(type(args) == "table" and args.perigo), 3)
     end
 end
 

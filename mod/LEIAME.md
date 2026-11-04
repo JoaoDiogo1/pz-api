@@ -8,16 +8,32 @@ Liga o servidor de Project Zomboid (B42, testado na 42.21) ao painel pz-api.
 - **Carteiro** (`42/media/lua/server`): confere o que chega, conta as mortes
   pelo próprio servidor (`morte_srv`, a contagem oficial) e grava em
   `Zomboid/Lua/pzapi_eventos.log` e `pzapi_fotos.json`.
-- **Tag acima do nome**: Perigoso (15), Letal (60), Ceifador (150), pelo perigo
-  da vida atual (NPC 1, jogador 3); zera ao morrer.
+- **Vitrine** (`42/media/lua/client/PzApiPonte/Vitrine.lua`, desde a 0.3.0):
+  desenha em cima de quem está perto (20 tiles) a tag escolhida no painel e o
+  perigo da vida atual entre colchetes: Perigoso (15), Letal (60), Ceifador
+  (150), contando NPC 1 e jogador 3; zera ao morrer. Medalha nova: "NOVA
+  MEDALHA" sobe em cima da cabeça com o som de subir de nível; as raras para
+  cima também vão para o chat geral (mandadas pelo jogo de quem ganhou).
 
-A pz-api lê os dois arquivos com `PZ_PONTE_DIR=/home/steam/Zomboid/Lua`.
+A pz-api lê os dois arquivos com `PZ_PONTE_DIR=/home/steam/Zomboid/Lua` e, a
+cada 20 s, grava `pzapi_painel.txt` na mesma pasta (precisa do drop-in
+`deploy/pz-api.service.d/ponte.conf`):
+
+    V|1|<gerado em, ms>
+    T|<jogador>|<tag>|<r>|<g>|<b>
+    A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>
+
+O carteiro lê a cada 30 s, espalha as tags e anuncia cada aviso uma vez (só com
+o jogador online). Na primeira leitura depois de instalar, só aprende os avisos
+que já estavam lá.
 
 ## Teste local (Windows)
 
 1. Pasta `PzApiPonte` (esta) em `%USERPROFILE%\Zomboid\Workshop\`.
 2. Hospedar com PZ API Ponte (+ A-Life, The Only Cure) e jogar.
 3. Arquivos em `%USERPROFILE%\Zomboid\Lua\pzapi_*`.
+4. Sem a pz-api, dá para simular o recado escrevendo `pzapi_painel.txt` à mão
+   nessa pasta (uma linha `T|...` e, depois da primeira leitura, uma `A|...`).
 
 `P.TESTE = true` (em `shared/PzApiPonte/Comum.lua`) baixa os limites da tag
 para testar; publicar sempre com `false`. `P.DIAGNOSTICO` grava

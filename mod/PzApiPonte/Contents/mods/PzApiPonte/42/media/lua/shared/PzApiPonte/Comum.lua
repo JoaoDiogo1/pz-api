@@ -2,14 +2,16 @@
 --
 -- O repórter roda no jogo de cada jogador e manda ao servidor o que acontece
 -- com o personagem. O carteiro roda no servidor, confere e grava os arquivos
--- que a pz-api lê (Zomboid/Lua/pzapi_*.log|json). Nada aqui altera o jogo:
--- o mod só lê, exceto a tag acima do nome.
+-- que a pz-api lê (Zomboid/Lua/pzapi_*.log|json). A pz-api devolve um recado
+-- (pzapi_painel.txt) com a tag de cada jogador e as medalhas novas, que a
+-- vitrine mostra em cima dos personagens. Nada aqui altera o jogo: o mod só
+-- lê o personagem e desenha texto na tela.
 
 PzApiPonte = PzApiPonte or {}
 local P = PzApiPonte
 
 P.MODULO = "PzApiPonte"
-P.VERSAO = "0.2.0"
+P.VERSAO = "0.3.0"
 
 -- TESTE = true baixa os limites da tag (para ver funcionar no teste local).
 -- Antes de publicar na Workshop, volta para false.
@@ -27,9 +29,17 @@ P.ARQ_EVENTOS = "pzapi_eventos.log"
 P.ARQ_FOTOS = "pzapi_fotos.json"
 P.ARQ_DIAG_CLIENTE = "pzapi_diag_cliente.txt"
 P.ARQ_DIAG_SERVIDOR = "pzapi_diag_servidor.txt"
+P.ARQ_PAINEL = "pzapi_painel.txt" -- gravado pela pz-api: tags e medalhas novas
 
--- Tag acima do nome pelo "perigo" da vida atual: NPC morto vale 1, jogador
--- morto vale 3. Morreu, zera. Do maior para o menor.
+-- Vitrine (o que aparece em cima dos personagens).
+P.VITRINE_DISTANCIA = 20 -- tiles: só quem está perto vê a tag e o aviso
+P.ALTURA_TAG = 0.95 -- andares acima dos pés (1 = altura de uma parede)
+P.ALTURA_AVISO = 1.25
+P.AVISO_MS = 6000 -- tempo do aviso de medalha nova na tela
+P.SOM_MEDALHA = "GainExperienceLevel" -- o mesmo som de subir de nível
+
+-- Perigo da vida atual (aparece junto da tag, entre colchetes): NPC morto
+-- vale 1, jogador morto vale 3. Morreu, zera. Do maior para o menor.
 P.TAGS = {
     { minimo = 150, texto = "Ceifador", r = 0.55, g = 0.0, b = 0.0 },
     { minimo = 60, texto = "Letal", r = 0.9, g = 0.15, b = 0.15 },
@@ -248,6 +258,15 @@ function P.achatar(t, prefixo, saida, nivel, max)
         end
     end
     return saida
+end
+
+-- separar quebra "a|b|c" em {"a", "b", "c"} (campos vazios também contam).
+function P.separar(linha)
+    local campos = {}
+    for campo in string.gmatch(tostring(linha) .. "|", "([^|]*)|") do
+        campos[#campos + 1] = campo
+    end
+    return campos
 end
 
 -- chavesDe lista as chaves de uma tabela Lua ou do ModData (diagnóstico).
