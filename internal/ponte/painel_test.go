@@ -30,7 +30,7 @@ func TestTextoDoJogo(t *testing.T) {
 
 func rankingCom(conds ...ranking.Condecoracao) ranking.Ranking {
 	return ranking.Ranking{Jogadores: []ranking.Jogador{
-		{Nome: "diogo", Condecoracoes: conds, Aparencia: ranking.Aparencia{Titulo: "Apache", Cor: "vermelho"}, Patente: ranking.Patente{Nome: "Batedor"}},
+		{Nome: "diogo", Condecoracoes: conds, Aparencia: ranking.Aparencia{Titulo: "Apache", Cor: "vermelho"}, Patente: ranking.Patente{Nome: "Batedor", Icone: "🎯"}},
 		{Nome: "Bia", Patente: ranking.Patente{Nome: "Novato"}},
 	}}
 }
@@ -55,7 +55,7 @@ func TestPainelTagsEAvisos(t *testing.T) {
 	if !strings.HasPrefix(string(c), "V|1|") {
 		t.Fatalf("sem cabeçalho: %q", c)
 	}
-	if tags := linhasDe(c, "T|"); len(tags) != 1 || tags[0] != "T|diogo|Apache|0.94|0.27|0.27" {
+	if tags := linhasDe(c, "T|"); len(tags) != 1 || tags[0] != "T|diogo|Apache|0.94|0.27|0.27|estrela" {
 		t.Errorf("tags = %v", tags)
 	}
 	if a := linhasDe(c, "A|"); len(a) != 0 {
@@ -63,13 +63,13 @@ func TestPainelTagsEAvisos(t *testing.T) {
 	}
 
 	// A Bia escolheu a patente; o diogo ganhou uma épica sombria.
-	banho := ranking.Condecoracao{ID: 2, Medalha: "sombrio:banho-de-sangue", Nome: "Banho de Sangue", Raridade: ranking.RaridadeSombriaEpica}
+	banho := ranking.Condecoracao{ID: 2, Medalha: "sombrio:banho-de-sangue", Nome: "Banho de Sangue", Icone: "🩸", Lado: "sombrio", Raridade: ranking.RaridadeSombriaEpica}
 	c = p.Montar(rankingCom(olho, banho), map[string]string{"bia": "patente"}, t0.Add(time.Minute))
-	if tags := linhasDe(c, "T|"); len(tags) != 2 || tags[0] != "T|Bia|Novato|0.95|0.95|0.95" {
+	if tags := linhasDe(c, "T|"); len(tags) != 2 || tags[0] != "T|Bia|Novato|0.95|0.95|0.95|coroa" {
 		t.Errorf("tags = %v", tags)
 	}
 	avisos := linhasDe(c, "A|")
-	if len(avisos) != 1 || !strings.Contains(avisos[0], "|diogo|Banho de Sangue|0.94|0.27|0.27|1") {
+	if len(avisos) != 1 || !strings.HasSuffix(avisos[0], "|diogo|Banho de Sangue|0.94|0.27|0.27|1|gota|SOMBRIA EPICA|3") {
 		t.Fatalf("avisos = %v", avisos)
 	}
 	id := strings.Split(avisos[0], "|")[1]

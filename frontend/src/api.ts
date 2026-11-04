@@ -438,7 +438,7 @@ export async function limparVisual(jogador: string): Promise<void> {
 }
 
 // Tag que aparece em cima do personagem no jogo (mod PZ API Ponte).
-export type OpcaoTag = { id: string; texto: string; cor: string; grupo: string }
+export type OpcaoTag = { id: string; texto: string; cor: string; grupo: string; pixel?: string }
 export type RespostaTags = {
   jogador: string
   escolha: string // "auto", "nenhuma" ou o id de uma opção

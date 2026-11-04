@@ -21,8 +21,10 @@ import (
 // Uma linha por item, campos separados por "|", só ASCII (sem acento):
 //
 //	V|1|<gerado em, ms>
-//	T|<jogador>|<tag>|<r>|<g>|<b>
-//	A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>
+//	T|<jogador>|<tag>|<r>|<g>|<b>|<ícone>
+//	A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>
+//
+// O ícone é o nome de um dos ícones em pixel art do mod (ranking.IconesDoJogo).
 const ArquivoPainel = "pzapi_painel.txt"
 
 // Quanto tempo um aviso fica no arquivo. O mod anuncia cada id uma vez só;
@@ -54,9 +56,10 @@ func rgb(cor string) [3]float64 {
 }
 
 type aviso struct {
-	id, jogador, texto, cor string
-	chat                    bool
-	quando                  time.Time
+	id, jogador, texto, cor, pixel, rotulo string
+	chat                                   bool
+	forca                                  int
+	quando                                 time.Time
 }
 
 // Painel monta o conteúdo de ArquivoPainel. Guarda o que cada jogador já
@@ -96,7 +99,7 @@ func (p *Painel) Montar(rk ranking.Ranking, escolhas map[string]string, agora ti
 		if tag, ok := ranking.TagDoJogador(j, escolhas[strings.ToLower(j.Nome)]); ok {
 			if texto := TextoDoJogo(tag.Texto, maxTextoJogo); texto != "" {
 				c := rgb(tag.Cor)
-				fmt.Fprintf(&b, "T|%s|%s|%.2f|%.2f|%.2f\n", nome, texto, c[0], c[1], c[2])
+				fmt.Fprintf(&b, "T|%s|%s|%.2f|%.2f|%.2f|%s\n", nome, texto, c[0], c[1], c[2], tag.Pixel)
 			}
 		}
 		for _, x := range ranking.ConquistadosDe(j) {
@@ -109,7 +112,8 @@ func (p *Painel) Montar(rk ranking.Ranking, escolhas map[string]string, agora ti
 				continue
 			}
 			soma := sha1.Sum([]byte(chave))
-			p.avisos = append(p.avisos, aviso{id: hex.EncodeToString(soma[:6]), jogador: nome, texto: x.Texto, cor: x.Cor, chat: x.Chat, quando: agora})
+			p.avisos = append(p.avisos, aviso{id: hex.EncodeToString(soma[:6]), jogador: nome, texto: x.Texto, cor: x.Cor, chat: x.Chat,
+				pixel: x.Pixel, rotulo: TextoDoJogo(x.Rotulo, 20), forca: x.Forca, quando: agora})
 		}
 	}
 	p.iniciado = true
@@ -131,7 +135,7 @@ func (p *Painel) Montar(rk ranking.Ranking, escolhas map[string]string, agora ti
 		if a.chat {
 			chat = 1
 		}
-		fmt.Fprintf(&b, "A|%s|%s|%s|%.2f|%.2f|%.2f|%d\n", a.id, a.jogador, texto, c[0], c[1], c[2], chat)
+		fmt.Fprintf(&b, "A|%s|%s|%s|%.2f|%.2f|%.2f|%d|%s|%s|%d\n", a.id, a.jogador, texto, c[0], c[1], c[2], chat, a.pixel, a.rotulo, a.forca)
 	}
 	return []byte(b.String())
 }

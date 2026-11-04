@@ -11,17 +11,23 @@ Liga o servidor de Project Zomboid (B42, testado na 42.21) ao painel pz-api.
 - **Vitrine** (`42/media/lua/client/PzApiPonte/Vitrine.lua`, desde a 0.3.0):
   desenha em cima de quem está perto (20 tiles) a tag escolhida no painel e o
   perigo da vida atual entre colchetes: Perigoso (15), Letal (60), Ceifador
-  (150), contando NPC 1 e jogador 3; zera ao morrer. Medalha nova: "NOVA
-  MEDALHA" sobe em cima da cabeça com o som de subir de nível; as raras para
-  cima também vão para o chat geral (mandadas pelo jogo de quem ganhou).
+  (150), contando NPC 1 e jogador 3; zera ao morrer. Tudo numa plaquinha com
+  borda na cor da tag e ícone em pixel art. Medalha nova: plaquinha que pula,
+  brilha e solta faíscas em cima da cabeça (para quem está perto), faixa
+  grande "CONQUISTA DESBLOQUEADA" na tela de quem ganhou, som de subir de
+  nível e, para as raras para cima, anúncio no chat geral.
 
 A pz-api lê os dois arquivos com `PZ_PONTE_DIR=/home/steam/Zomboid/Lua` e, a
 cada 20 s, grava `pzapi_painel.txt` na mesma pasta (precisa do drop-in
 `deploy/pz-api.service.d/ponte.conf`):
 
     V|1|<gerado em, ms>
-    T|<jogador>|<tag>|<r>|<g>|<b>
-    A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>
+    T|<jogador>|<tag>|<r>|<g>|<b>|<ícone>
+    A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>
+
+Os ícones são pixel art 16x16 (gravados em 64x64) em
+`42/media/textures/PzApiPonte/`, gerados por `docs/arte/icones_do_jogo.py`
+(o mesmo script grava a cópia da prévia do painel).
 
 O carteiro lê a cada 30 s, espalha as tags e anuncia cada aviso uma vez (só com
 o jogador online). Na primeira leitura depois de instalar, só aprende os avisos

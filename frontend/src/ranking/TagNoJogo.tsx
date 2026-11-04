@@ -3,6 +3,28 @@ import { buscarTags, escolherTag, type OpcaoTag, type RespostaTags } from '../ap
 import { hexCor } from './estilos'
 import { Titulo } from './pecas'
 
+// Os mesmos ícones em pixel art que o mod desenha no jogo (docs/arte/icones_do_jogo.py).
+const icones = import.meta.glob<string>('./icones/*.png', { eager: true, import: 'default' })
+function iconeDoJogo(nome?: string): string | undefined {
+  return nome ? icones[`./icones/${nome}.png`] : undefined
+}
+
+// Plaquinha igual à do jogo: fundo escuro, cor da tag por cima, borda e ícone.
+export function PlaquinhaDaTag({ opcao, perigo }: { opcao: OpcaoTag; perigo?: string }) {
+  const cor = hexCor[opcao.cor] ?? hexCor.branco
+  const icone = iconeDoJogo(opcao.pixel)
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-[2px] border-2 px-1.5 py-0.5 font-mono text-[13px] leading-none"
+      style={{ borderColor: cor, background: `linear-gradient(${cor}48, ${cor}48), rgba(0,0,0,0.62)`, boxShadow: `0 0 0 2px ${cor}22`, color: cor, textShadow: '1px 1px 0 #000' }}
+    >
+      {icone && <img src={icone} alt="" width={16} height={16} style={{ imageRendering: 'pixelated' }} />}
+      {comoNoJogo(opcao.texto)}
+      {perigo && <span className="text-red-400">[{perigo}]</span>}
+    </span>
+  )
+}
+
 const nomeGrupo: Record<string, string> = {
   titulo: 'Título do admin',
   condecoracao: 'Condecorações',
@@ -81,12 +103,8 @@ export default function TagNoJogo({ jogador }: { jogador: string }) {
       <Titulo>🏷️ Tag no jogo</Titulo>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-h-[4.5rem] min-w-[11rem] flex-col items-center justify-center rounded-md bg-zinc-950/80 px-4 py-2 font-mono text-sm" aria-label="Como aparece no jogo">
-          {previa ? (
-            <span style={{ color: hexCor[previa.cor] ?? hexCor.branco, textShadow: '1px 1px 0 #000' }}>{comoNoJogo(previa.texto)}</span>
-          ) : (
-            <span className="text-zinc-500 italic">sem tag</span>
-          )}
-          <span className="text-zinc-200" style={{ textShadow: '1px 1px 0 #000' }}>
+          {previa ? <PlaquinhaDaTag opcao={previa} /> : <span className="text-zinc-500 italic">sem tag</span>}
+          <span className="mt-1.5 text-zinc-200" style={{ textShadow: '1px 1px 0 #000' }}>
             {dados.jogador}
           </span>
         </div>

@@ -103,7 +103,7 @@ local tagsMudaram = true
 local function montarTags()
     local lista = {}
     for nome, t in pairs(tagsDoPainel) do
-        lista[nome] = { t = t.t, r = t.r, g = t.g, b = t.b }
+        lista[nome] = { t = t.t, r = t.r, g = t.g, b = t.b, i = t.i }
     end
     for nome, perigo in pairs(dadosGuardados().perigo) do
         local tp = P.tagDoPerigo(perigo)
@@ -189,10 +189,11 @@ local function lerPainel()
         n = n + 1
         local c = P.separar(linha)
         if c[1] == "T" and #c >= 6 and c[2] ~= "" then
-            tags[string.lower(c[2])] = { t = P.texto(c[3], 32), r = numero(c[4], 1), g = numero(c[5], 1), b = numero(c[6], 1) }
+            tags[string.lower(c[2])] = { t = P.texto(c[3], 32), r = numero(c[4], 1), g = numero(c[5], 1), b = numero(c[6], 1), i = P.icone(c[7]) }
         elseif c[1] == "A" and #c >= 8 and c[2] ~= "" then
             avisos[#avisos + 1] = { id = P.texto(c[2], 24), jogador = P.texto(c[3], 40), texto = P.texto(c[4], 32),
-                r = numero(c[5], 1), g = numero(c[6], 1), b = numero(c[7], 1), chat = c[8] == "1" }
+                r = numero(c[5], 1), g = numero(c[6], 1), b = numero(c[7], 1), chat = c[8] == "1",
+                i = P.icone(c[9]), rotulo = P.texto(c[10], 20), forca = math.max(1, math.min(4, tonumber(c[11]) or 1)) }
         end
     end
     pcall(function() leitor:close() end)
@@ -221,7 +222,8 @@ local function anunciar(avisos)
             if online[string.lower(a.jogador)] then
                 md.avisados[a.id] = agora
                 recebidos.avisos = recebidos.avisos + 1
-                sendServerCommand(P.MODULO, "aviso", { jogador = a.jogador, texto = a.texto, r = a.r, g = a.g, b = a.b, chat = a.chat })
+                sendServerCommand(P.MODULO, "aviso", { jogador = a.jogador, texto = a.texto, r = a.r, g = a.g, b = a.b, chat = a.chat,
+                    i = a.i, rotulo = a.rotulo, forca = a.forca })
                 P.diag(DIAG, "aviso-" .. a.id, a.jogador .. ": " .. a.texto, 1)
             end
         end

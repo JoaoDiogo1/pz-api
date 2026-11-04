@@ -35,8 +35,23 @@ P.ARQ_PAINEL = "pzapi_painel.txt" -- gravado pela pz-api: tags e medalhas novas
 P.VITRINE_DISTANCIA = 20 -- tiles: só quem está perto vê a tag e o aviso
 P.ALTURA_TAG = 0.78 -- andares acima dos pés (1 = altura de uma parede); logo acima do nome
 P.ALTURA_AVISO = 1.0
-P.AVISO_MS = 6000 -- tempo do aviso de medalha nova na tela
+P.AVISO_MS = 7000 -- tempo do aviso de medalha nova na tela (mais 1,5 s por força acima de 2)
 P.SOM_MEDALHA = "GainExperienceLevel" -- o mesmo som de subir de nível
+
+-- Ícones em pixel art (media/textures/PzApiPonte/<nome>.png, 64x64).
+P.ICONES = {
+    alvo = true, carro = true, caveira = true, chave = true, coroa = true, cruz = true, escudo = true, estrela = true,
+    faca = true, gota = true, lua = true, mapa = true, medalha = true, relogio = true, risada = true, zumbi = true,
+}
+
+-- icone devolve o nome se for um ícone do mod, senão nil.
+function P.icone(nome)
+    nome = P.texto(nome, 20)
+    if P.ICONES[nome] then
+        return nome
+    end
+    return nil
+end
 
 -- Perigo da vida atual (aparece junto da tag, entre colchetes): NPC morto
 -- vale 1, jogador morto vale 3. Morreu, zera. Do maior para o menor.
