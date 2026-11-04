@@ -193,7 +193,8 @@ local function lerPainel()
         elseif c[1] == "A" and #c >= 8 and c[2] ~= "" then
             avisos[#avisos + 1] = { id = P.texto(c[2], 24), jogador = P.texto(c[3], 40), texto = P.texto(c[4], 32),
                 r = numero(c[5], 1), g = numero(c[6], 1), b = numero(c[7], 1), chat = c[8] == "1",
-                i = P.icone(c[9]), rotulo = P.texto(c[10], 20), forca = math.max(1, math.min(4, tonumber(c[11]) or 1)) }
+                i = P.icone(c[9]), rotulo = P.texto(c[10], 20), forca = math.max(1, math.min(4, tonumber(c[11]) or 1)),
+                pontos = math.max(0, math.min(100000, math.floor(tonumber(c[12]) or 0))) }
         end
     end
     pcall(function() leitor:close() end)
@@ -223,7 +224,7 @@ local function anunciar(avisos)
                 md.avisados[a.id] = agora
                 recebidos.avisos = recebidos.avisos + 1
                 sendServerCommand(P.MODULO, "aviso", { jogador = a.jogador, texto = a.texto, r = a.r, g = a.g, b = a.b, chat = a.chat,
-                    i = a.i, rotulo = a.rotulo, forca = a.forca })
+                    i = a.i, rotulo = a.rotulo, forca = a.forca, pontos = a.pontos })
                 P.diag(DIAG, "aviso-" .. a.id, a.jogador .. ": " .. a.texto, 1)
             end
         end

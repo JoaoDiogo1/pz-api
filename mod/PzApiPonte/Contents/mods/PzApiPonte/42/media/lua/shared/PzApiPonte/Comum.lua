@@ -38,16 +38,14 @@ P.ALTURA_AVISO = 1.0
 P.AVISO_MS = 7000 -- tempo do aviso de medalha nova na tela (mais 1,5 s por força acima de 2)
 P.SOM_MEDALHA = "GainExperienceLevel" -- o mesmo som de subir de nível
 
--- Ícones em pixel art (media/textures/PzApiPonte/<nome>.png, 64x64).
-P.ICONES = {
-    alvo = true, carro = true, caveira = true, chave = true, coroa = true, cruz = true, escudo = true, estrela = true,
-    faca = true, gota = true, lua = true, mapa = true, medalha = true, relogio = true, risada = true, zumbi = true,
-}
+-- Ícones em pixel art (media/textures/PzApiPonte/<nome>.png, 64x64): um para
+-- cada emoji do catálogo, com nome "e-" + códigos em hexa (🎯 = e-1f3af).
+P.ICONE_PADRAO = "e-1f396" -- 🎖️
 
--- icone devolve o nome se for um ícone do mod, senão nil.
+-- icone devolve o nome se tiver o formato de um ícone do mod, senão nil.
 function P.icone(nome)
-    nome = P.texto(nome, 20)
-    if P.ICONES[nome] then
+    nome = P.texto(nome, 40)
+    if string.find(nome, "^e%-[%x%-]+$") then
         return nome
     end
     return nil

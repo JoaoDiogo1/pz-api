@@ -63,6 +63,14 @@ local function perto(eu, outro)
     return dz <= 1 and dx * dx + dy * dy <= P.VITRINE_DISTANCIA * P.VITRINE_DISTANCIA
 end
 
+-- pontosDe: "+75 pontos" (vazio quando a medalha não vale pontos).
+local function pontosDe(a, antes)
+    if a.pontos and a.pontos > 0 then
+        return (antes or "") .. "+" .. a.pontos .. (a.pontos == 1 and " ponto" or " pontos")
+    end
+    return ""
+end
+
 local function duracao(a)
     return P.AVISO_MS + math.max(0, (a.forca or 1) - 2) * 1500
 end
@@ -139,7 +147,7 @@ local function anunciarNoChat(a)
         return
     end
     local rotulo = (a.rotulo and a.rotulo ~= "") and (" (" .. a.rotulo .. ")") or ""
-    local ok, err = pcall(processGeneralMessage, "*** Nova conquista" .. rotulo .. ": " .. a.texto .. " ***")
+    local ok, err = pcall(processGeneralMessage, "*** Nova conquista" .. rotulo .. ": " .. a.texto .. pontosDe(a, " ") .. " ***")
     P.diag(DIAG, "chat", "ok=" .. tostring(ok) .. " " .. tostring(err), 3)
 end
 
@@ -171,7 +179,8 @@ local function receberAviso(args)
         nome = nome,
         texto = P.texto(args.texto, 32),
         rotulo = P.texto(args.rotulo, 20),
-        i = P.icone(args.i) or "medalha",
+        i = P.icone(args.i) or P.ICONE_PADRAO,
+        pontos = math.max(0, math.floor(tonumber(args.pontos) or 0)),
         r = args.r or 1,
         g = args.g or 1,
         b = args.b or 1,
@@ -306,13 +315,16 @@ local function desenharAviso(idx, pers, a, agora)
     local fT, fN = UIFont.Small, UIFont.Medium
     local titulo = a.rotulo ~= "" and ("NOVA MEDALHA - " .. a.rotulo) or "NOVA MEDALHA"
     if not tela then
+        local linha = a.texto .. pontosDe(a, "  ")
         textoComSombra(fT, sx - largura(fT, titulo) / 2, sy - 20, titulo, DOURADO[1], DOURADO[2], DOURADO[3], alfa)
-        textoComSombra(fN, sx - largura(fN, a.texto) / 2, sy, a.texto, a.r, a.g, a.b, alfa)
+        textoComSombra(fN, sx - largura(fN, linha) / 2, sy, linha, a.r, a.g, a.b, alfa)
         return
     end
     local tamI = math.floor(32 * escala)
+    local pontos = pontosDe(a)
     local hT, hN = alturaFonte(fT), alturaFonte(fN, escala)
-    local wT, wN = largura(fT, titulo), largura(fN, a.texto, escala)
+    local wP = pontos ~= "" and (largura(fN, pontos, escala) + 10) or 0
+    local wT, wN = largura(fT, titulo), largura(fN, a.texto, escala) + wP
     local w = 8 + tamI + 8 + math.max(wT, wN) + 10
     local h = math.max(tamI, hT + hN) + 12
     local x, y = math.floor(sx - w / 2), math.floor(sy - h)
@@ -329,6 +341,9 @@ local function desenharAviso(idx, pers, a, agora)
     local ty = y + (h - hT - hN) / 2
     textoComSombra(fT, tx, ty, titulo, DOURADO[1], DOURADO[2], DOURADO[3], alfa)
     textoComSombra(fN, tx, ty + hT, a.texto, a.r, a.g, a.b, alfa, escala)
+    if pontos ~= "" then
+        textoComSombra(fN, tx + wN - wP + 10, ty + hT, pontos, DOURADO[1], DOURADO[2], DOURADO[3], alfa, escala)
+    end
     faiscas(x + 8 + tamI / 2, y + h / 2, a, ms, alfa, 30)
 end
 
@@ -345,8 +360,10 @@ local function desenharFaixa(a, agora)
     local rotulo = a.rotulo ~= "" and a.rotulo or "MEDALHA"
     local hT, hN = alturaFonte(fT), alturaFonte(fN)
     local tamI = 64
+    local pontos = pontosDe(a)
+    local wPontos = pontos ~= "" and (largura(fN, pontos) + 28) or 0
     local wTexto = math.max(largura(fT, titulo), largura(fN, a.texto), largura(fT, rotulo))
-    local w = math.max(380, 18 + tamI + 16 + wTexto + 24)
+    local w = math.max(380, 18 + tamI + 16 + wTexto + wPontos + 24)
     local h = math.max(tamI, hT * 2 + hN + 4) + 20
     local entra = math.min(1, ms / 350)
     local sai = ms > dur - 450 and math.max(0, (dur - ms) / 450) or 1
@@ -380,6 +397,12 @@ local function desenharFaixa(a, agora)
     textoComSombra(fT, tx, ty, titulo, DOURADO[1], DOURADO[2], DOURADO[3], alfa)
     textoComSombra(fN, tx, ty + hT, a.texto, a.r, a.g, a.b, alfa)
     textoComSombra(fT, tx, ty + hT + hN + 4, rotulo, a.r, a.g, a.b, 0.9 * alfa)
+    if pontos ~= "" then
+        -- "+75 pontos" grande e dourado, à direita, pulsando de leve
+        local px = x + w - 20 - largura(fN, pontos)
+        local py = y + (h - hN) / 2
+        textoComSombra(fN, px, py, pontos, DOURADO[1], misturar(DOURADO[2], 1, pulso * 0.5), misturar(DOURADO[3], 0.8, pulso * 0.5), alfa)
+    end
     faiscas(ix + tamI / 2, y + h / 2, a, ms, alfa, 60)
 end
 

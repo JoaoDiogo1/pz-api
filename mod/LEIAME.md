@@ -23,11 +23,14 @@ cada 20 s, grava `pzapi_painel.txt` na mesma pasta (precisa do drop-in
 
     V|1|<gerado em, ms>
     T|<jogador>|<tag>|<r>|<g>|<b>|<ícone>
-    A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>
+    A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>|<pontos>
 
 Os ícones são pixel art 16x16 (gravados em 64x64) em
-`42/media/textures/PzApiPonte/`, gerados por `docs/arte/icones_do_jogo.py`
-(o mesmo script grava a cópia da prévia do painel).
+`42/media/textures/PzApiPonte/`, um para cada emoji do catálogo de medalhas
+(nome `e-<código>`, 🎯 = `e-1f3af`). São gerados por
+`docs/arte/icones_do_jogo.py` a partir da fonte Noto Color Emoji (licença SIL
+OFL 1.1); o mesmo script grava a cópia da prévia do painel. Medalha nova no
+catálogo: rodar o script de novo.
 
 O carteiro lê a cada 30 s, espalha as tags e anuncia cada aviso uma vez (só com
 o jogador online). Na primeira leitura depois de instalar, só aprende os avisos

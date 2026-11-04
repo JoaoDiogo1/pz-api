@@ -12,7 +12,7 @@ func jogadorComMedalhas() Jogador {
 		Nome: "Ana",
 		Condecoracoes: []Condecoracao{
 			{ID: 7, Medalha: "heroico:olho-de-aguia", Nome: "Olho de Águia", Raridade: RaridadeComum},
-			{ID: -1, Medalha: "sombrio:banho-de-sangue", Nome: "Banho de Sangue", Icone: "🩸", Lado: LadoSombrio, Raridade: RaridadeSombriaEpica, Quando: time.Date(2026, 11, 3, 2, 0, 0, 0, time.UTC)},
+			{ID: -1, Medalha: "sombrio:banho-de-sangue", Nome: "Banho de Sangue", Icone: "🩸", Lado: LadoSombrio, Raridade: RaridadeSombriaEpica, Pontos: 75, Quando: time.Date(2026, 11, 3, 2, 0, 0, 0, time.UTC)},
 			{ID: 9, Medalha: "heroico:olho-de-aguia", Nome: "Olho de Águia", Raridade: RaridadeComum},
 		},
 		Trilhas:    []Trilha{{ID: "matador", Nome: "Matador", Nivel: 2, NomeNivel: "Prata"}, {ID: "chef", Nome: "Chef"}},
@@ -83,7 +83,7 @@ func TestConquistadosDe(t *testing.T) {
 	if chaves["c|7"].Chat || !chaves["c|sombrio:banho-de-sangue|2026-11-02"].Chat || chaves["t|matador|2"].Chat {
 		t.Error("chat: comuns e prata ficam só em cima da cabeça; a épica vai para o chat")
 	}
-	if b := chaves["c|sombrio:banho-de-sangue|2026-11-02"]; b.Pixel != "gota" || b.Rotulo != "SOMBRIA EPICA" || b.Forca != 3 {
+	if b := chaves["c|sombrio:banho-de-sangue|2026-11-02"]; b.Pixel != "e-1fa78" || b.Rotulo != "SOMBRIA EPICA" || b.Forca != 3 || b.Pontos != 75 {
 		t.Errorf("aviso do banho = %+v", b)
 	}
 	if chaves["t|matador|2"].Texto != "Matador Prata" {
@@ -91,31 +91,36 @@ func TestConquistadosDe(t *testing.T) {
 	}
 }
 
-// Todo ícone usado existe no mod e na prévia do painel.
+// Todo ícone usado existe no mod e na prévia do painel: os de cada medalha
+// do catálogo, de cada patente e os padrões.
 func TestIconesDoJogoExistem(t *testing.T) {
-	validos := map[string]bool{}
-	for _, nome := range IconesDoJogo {
-		validos[nome] = true
+	existe := func(pixel string) bool {
 		for _, pasta := range []string{"../../mod/PzApiPonte/Contents/mods/PzApiPonte/42/media/textures/PzApiPonte", "../../frontend/src/ranking/icones"} {
-			if _, err := os.Stat(filepath.Join(pasta, nome+".png")); err != nil {
-				t.Errorf("falta o ícone %s em %s", nome, pasta)
+			if _, err := os.Stat(filepath.Join(pasta, pixel+".png")); err != nil {
+				return false
 			}
 		}
+		return true
 	}
-	for emoji, nome := range pixelDoEmoji {
-		if !validos[nome] {
-			t.Errorf("emoji %s aponta para ícone que não existe: %s", emoji, nome)
-		}
+	if got := PixelDoEmoji("🛡️"); got != "e-1f6e1" {
+		t.Errorf("PixelDoEmoji(escudo) = %q", got)
 	}
-	for _, padrao := range []string{"medalha", "caveira", "estrela", "escudo", "coroa"} {
-		if !validos[padrao] {
-			t.Errorf("ícone padrão sem arquivo: %s", padrao)
-		}
+	if got := PixelDoEmoji(""); got != "" {
+		t.Errorf("sem emoji = %q", got)
 	}
-	// Toda medalha do catálogo cai num ícone válido.
+	usados := map[string]string{}
 	for _, it := range Catalogo() {
-		if p := pixelDaCondecoracao(it.Icone, it.Lado); !validos[p] {
-			t.Errorf("%s sem ícone válido (%s)", it.ID, p)
+		usados[it.ID] = pixelDaCondecoracao(it.Icone, it.Lado)
+	}
+	for _, p := range patentes {
+		usados["patente:"+p.nome] = pixelDe(p.icone, emojiMedalha)
+	}
+	for _, e := range []string{emojiTitulo, emojiEspecialista, emojiHeroico, emojiSombrio, emojiMeioAMeio, emojiMedalha} {
+		usados["padrão "+e] = PixelDoEmoji(e)
+	}
+	for quem, pixel := range usados {
+		if !existe(pixel) {
+			t.Errorf("%s: falta o ícone %s.png (rode python3 docs/arte/icones_do_jogo.py)", quem, pixel)
 		}
 	}
 }

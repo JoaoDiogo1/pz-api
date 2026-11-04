@@ -22,9 +22,9 @@ import (
 //
 //	V|1|<gerado em, ms>
 //	T|<jogador>|<tag>|<r>|<g>|<b>|<ícone>
-//	A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>
+//	A|<id>|<jogador>|<texto>|<r>|<g>|<b>|<chat 0/1>|<ícone>|<rótulo>|<força 1-4>|<pontos>
 //
-// O ícone é o nome de um dos ícones em pixel art do mod (ranking.IconesDoJogo).
+// O ícone é o nome de um ícone em pixel art do mod (ranking.PixelDoEmoji).
 const ArquivoPainel = "pzapi_painel.txt"
 
 // Quanto tempo um aviso fica no arquivo. O mod anuncia cada id uma vez só;
@@ -58,7 +58,7 @@ func rgb(cor string) [3]float64 {
 type aviso struct {
 	id, jogador, texto, cor, pixel, rotulo string
 	chat                                   bool
-	forca                                  int
+	forca, pontos                          int
 	quando                                 time.Time
 }
 
@@ -113,7 +113,7 @@ func (p *Painel) Montar(rk ranking.Ranking, escolhas map[string]string, agora ti
 			}
 			soma := sha1.Sum([]byte(chave))
 			p.avisos = append(p.avisos, aviso{id: hex.EncodeToString(soma[:6]), jogador: nome, texto: x.Texto, cor: x.Cor, chat: x.Chat,
-				pixel: x.Pixel, rotulo: TextoDoJogo(x.Rotulo, 20), forca: x.Forca, quando: agora})
+				pixel: x.Pixel, rotulo: TextoDoJogo(x.Rotulo, 20), forca: x.Forca, pontos: x.Pontos, quando: agora})
 		}
 	}
 	p.iniciado = true
@@ -135,7 +135,7 @@ func (p *Painel) Montar(rk ranking.Ranking, escolhas map[string]string, agora ti
 		if a.chat {
 			chat = 1
 		}
-		fmt.Fprintf(&b, "A|%s|%s|%s|%.2f|%.2f|%.2f|%d|%s|%s|%d\n", a.id, a.jogador, texto, c[0], c[1], c[2], chat, a.pixel, a.rotulo, a.forca)
+		fmt.Fprintf(&b, "A|%s|%s|%s|%.2f|%.2f|%.2f|%d|%s|%s|%d|%d\n", a.id, a.jogador, texto, c[0], c[1], c[2], chat, a.pixel, a.rotulo, a.forca, a.pontos)
 	}
 	return []byte(b.String())
 }
