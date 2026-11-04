@@ -33,8 +33,8 @@ P.ARQ_PAINEL = "pzapi_painel.txt" -- gravado pela pz-api: tags e medalhas novas
 
 -- Vitrine (o que aparece em cima dos personagens).
 P.VITRINE_DISTANCIA = 20 -- tiles: só quem está perto vê a tag e o aviso
-P.ALTURA_TAG = 0.95 -- andares acima dos pés (1 = altura de uma parede)
-P.ALTURA_AVISO = 1.25
+P.ALTURA_TAG = 0.78 -- andares acima dos pés (1 = altura de uma parede); logo acima do nome
+P.ALTURA_AVISO = 1.0
 P.AVISO_MS = 6000 -- tempo do aviso de medalha nova na tela
 P.SOM_MEDALHA = "GainExperienceLevel" -- o mesmo som de subir de nível
 
